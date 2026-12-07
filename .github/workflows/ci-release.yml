@@ -142,9 +142,19 @@ jobs:
             PRERELEASE_ARGS=(--prerelease)
           fi
 
+          TAG_NOTES="$(git tag -l --format='%(contents)' "${RELEASE_TAG}")"
+          if [[ -n "${TAG_NOTES// }" ]]; then
+            printf '%s\n' "${TAG_NOTES}" > /tmp/release_notes.md
+            NOTES_ARGS=(--notes-file /tmp/release_notes.md)
+          else
+            NOTES_ARGS=(--generate-notes)
+          fi
+
           gh release create "${RELEASE_TAG}" \
             "${ARCHIVE_NAME}" \
             "SHA256SUMS.txt" \
             --title "PGVA.CH ${RELEASE_TAG}" \
-            --generate-notes \
+            "${NOTES_ARGS[@]}" \
             "${PRERELEASE_ARGS[@]}"
+
+          rm -f /tmp/release_notes.md

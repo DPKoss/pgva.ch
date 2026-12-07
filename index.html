@@ -19,9 +19,10 @@
       -> Fiche officielle : https://sitg.ge.ch/donnees/otc-parking
       -> Flux temps réel  : Parkings_LAST (FeatureServer ArcGIS REST)
   - Cartographie libre : © OpenStreetMap contributors, SOSM (osm.ch) & OSM France.
-  - Vie privée & Sécurité : zéro géolocalisation navigateur, zéro cookie, librairies
-    et polices 100 % auto-hébergées (zéro CDN tiers), hébergement Cloudflare Pages
-    avec statistiques agrégées sans cookie (Cloudflare Web Analytics).
+  - Vie privée & Hébergement : zéro géolocalisation navigateur, préférences utilisateur
+    stockées localement dans le navigateur (localStorage), librairies et polices embarquées
+    dans ./vendor/ (pas de Google Fonts ni unpkg), hébergement CDN Cloudflare Pages avec
+    mesure d'audience agrégée Cloudflare Web Analytics.
   - Indépendance : Projet citoyen open-source indépendant et non commercial.
     Non affilié à l'État de Genève, à la Fondation des Parkings ni à Genève Aéroport.
   =============================================================================
@@ -75,7 +76,7 @@
   />
 
   <!--
-    RESSOURCES 100 % AUTO-HÉBERGÉES (ZÉRO CDN TIERS — SÉCURITÉ SUPPLY-CHAIN & CONFORMITÉ nLPD) :
+    POLICES ET LIBRAIRIES EMBARQUÉES DANS ./vendor/ (AUCUN APPEL EXTERNE VERS GOOGLE FONTS / UNPKG / JSDELIVR) :
     - Polices locales (.woff2) : Inter, Orbitron, Rajdhani, Share Tech Mono
     - Tailwind CSS v3 pré-compilé : uniquement les classes utilisées par l'application
     - Leaflet 1.9.4 local : chargé sans attribut crossorigin="" (intégrité SHA-256 vérifiée)
@@ -331,6 +332,23 @@
       filter: saturate(0.88);
     }
 
+    /* Titre PGVA.CH façon feu tricolore néon franc (2 lettres par 2 lettres, zéro dégradé) */
+    .logo-neon-green {
+      color: #00ffa3;
+      text-shadow: 0 0 7px rgba(0, 255, 163, 0.75), 0 0 16px rgba(0, 255, 163, 0.32);
+    }
+    .logo-neon-amber {
+      color: #ffb800;
+      text-shadow: 0 0 7px rgba(255, 184, 0, 0.75), 0 0 16px rgba(255, 184, 0, 0.32);
+    }
+    .logo-neon-dot {
+      color: rgba(226, 232, 240, 0.75);
+    }
+    .logo-neon-red {
+      color: #ff2a6d;
+      text-shadow: 0 0 7px rgba(255, 42, 109, 0.8), 0 0 16px rgba(255, 42, 109, 0.35);
+    }
+
     /* Bouton d'action principal "Y ALLER ->" au dégradé Synthwave animé */
     .btn-go-neon {
       background: linear-gradient(90deg, #ff2a85 0%, #9d4edd 52%, #00f0ff 100%);
@@ -405,6 +423,52 @@
       box-shadow: 0 0 0 2px #ffffff, 0 0 16px #00f0ff !important;
     }
 
+    /* ==========================================================================
+       6. CURSEURS SOURIS NÉON SYNTHWAVE (DÉGRADÉ VIOLET / MAGENTA / CYAN « Y ALLER »)
+       Encodés en SVG inline (zéro requête réseau, compatibles CSP & file://), avec double
+       contour sombre + blanc/cyan pour rester nets sur le fond noir comme en mode clair OSM.
+       ========================================================================== */
+    @media (pointer: fine) {
+      :root {
+        --cursor-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ff2a85'/%3E%3Cstop offset='52%25' stop-color='%239d4edd'/%3E%3Cstop offset='100%25' stop-color='%2300f0ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M4 3L4 21.8L9.1 17.1L12.8 24.8L15.7 23.4L12 15.7L19.4 15.7Z' fill='none' stroke='%23090414' stroke-width='3.2' stroke-linejoin='round'/%3E%3Cpath d='M4 3L4 21.8L9.1 17.1L12.8 24.8L15.7 23.4L12 15.7L19.4 15.7Z' fill='url(%23g)' stroke='%23ffffff' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3, default;
+        --cursor-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2300f0ff'/%3E%3Cstop offset='48%25' stop-color='%239d4edd'/%3E%3Cstop offset='100%25' stop-color='%23ff2a85'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M10.5 3C9.3 3 8.4 3.9 8.4 5.1V13.8L6.5 12.4C5.5 11.7 4.1 11.9 3.4 12.9C2.8 13.8 3 14.9 3.7 15.6L9.6 21.8C10.8 23.1 12.5 23.8 14.3 23.8H17.8C20.8 23.8 23.2 21.4 23.2 18.4V12.2C23.2 11.1 22.3 10.2 21.2 10.2C20.7 10.2 20.2 10.4 19.8 10.7C19.6 9.8 18.8 9.1 17.8 9.1C17.2 9.1 16.7 9.3 16.3 9.7C16 8.8 15.2 8.1 14.2 8.1C13.4 8.1 12.8 8.5 12.5 9.1V5.1C12.5 3.9 11.6 3 10.5 3Z' fill='none' stroke='%23090414' stroke-width='3.2' stroke-linejoin='round'/%3E%3Cpath d='M10.5 3C9.3 3 8.4 3.9 8.4 5.1V13.8L6.5 12.4C5.5 11.7 4.1 11.9 3.4 12.9C2.8 13.8 3 14.9 3.7 15.6L9.6 21.8C10.8 23.1 12.5 23.8 14.3 23.8H17.8C20.8 23.8 23.2 21.4 23.2 18.4V12.2C23.2 11.1 22.3 10.2 21.2 10.2C20.7 10.2 20.2 10.4 19.8 10.7C19.6 9.8 18.8 9.1 17.8 9.1C17.2 9.1 16.7 9.3 16.3 9.7C16 8.8 15.2 8.1 14.2 8.1C13.4 8.1 12.8 8.5 12.5 9.1V5.1C12.5 3.9 11.6 3 10.5 3Z' fill='url(%23g)' stroke='%23ffffff' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") 10 3, pointer;
+        --cursor-grab: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ff2a85'/%3E%3Cstop offset='52%25' stop-color='%239d4edd'/%3E%3Cstop offset='100%25' stop-color='%2300f0ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M13.6 3.5C12.6 3.5 11.9 4.2 11.9 5.2V11.5L11.2 5.9C11.1 4.9 10.2 4.2 9.3 4.3C8.4 4.4 7.7 5.2 7.8 6.2L8.6 13.6L6.6 11.3C5.9 10.5 4.7 10.4 4 11.1C3.3 11.7 3.2 12.8 3.9 13.6L9.2 20.6C10.5 22.3 12.5 23.3 14.7 23.3H17.3C20.8 23.3 23.6 20.5 23.6 17V8.6C23.6 7.7 22.9 6.9 21.9 6.9C21 6.9 20.3 7.6 20.2 8.5V11.2V5.5C20.2 4.5 19.5 3.8 18.5 3.8C17.6 3.8 16.9 4.5 16.9 5.5V11H15.3V5.2C15.3 4.2 14.6 3.5 13.6 3.5Z' fill='none' stroke='%23090414' stroke-width='3.2' stroke-linejoin='round'/%3E%3Cpath d='M13.6 3.5C12.6 3.5 11.9 4.2 11.9 5.2V11.5L11.2 5.9C11.1 4.9 10.2 4.2 9.3 4.3C8.4 4.4 7.7 5.2 7.8 6.2L8.6 13.6L6.6 11.3C5.9 10.5 4.7 10.4 4 11.1C3.3 11.7 3.2 12.8 3.9 13.6L9.2 20.6C10.5 22.3 12.5 23.3 14.7 23.3H17.3C20.8 23.3 23.6 20.5 23.6 17V8.6C23.6 7.7 22.9 6.9 21.9 6.9C21 6.9 20.3 7.6 20.2 8.5V11.2V5.5C20.2 4.5 19.5 3.8 18.5 3.8C17.6 3.8 16.9 4.5 16.9 5.5V11H15.3V5.2C15.3 4.2 14.6 3.5 13.6 3.5Z' fill='url(%23g)' stroke='%23ffffff' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") 14 13, grab;
+        --cursor-grabbing: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2300f0ff'/%3E%3Cstop offset='50%25' stop-color='%23ff2a85'/%3E%3Cstop offset='100%25' stop-color='%239d4edd'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M9.6 8.6C8.6 8.6 7.9 9.3 7.9 10.3V13.6L6.6 12.9C5.6 12.4 4.4 12.8 3.9 13.8C3.5 14.6 3.8 15.6 4.5 16.2L9.6 21.2C10.9 22.5 12.7 23.2 14.6 23.2H17.3C20.6 23.2 23.3 20.5 23.3 17.2V11.6C23.3 10.6 22.6 9.9 21.6 9.9C21 9.9 20.5 10.2 20.2 10.6C20 9.7 19.2 9.1 18.3 9.1C17.6 9.1 17.1 9.4 16.7 9.9C16.4 9.1 15.6 8.6 14.7 8.6C13.9 8.6 13.2 9 12.9 9.7C12.5 9 11.8 8.6 10.9 8.6Z' fill='none' stroke='%23090414' stroke-width='3.2' stroke-linejoin='round'/%3E%3Cpath d='M9.6 8.6C8.6 8.6 7.9 9.3 7.9 10.3V13.6L6.6 12.9C5.6 12.4 4.4 12.8 3.9 13.8C3.5 14.6 3.8 15.6 4.5 16.2L9.6 21.2C10.9 22.5 12.7 23.2 14.6 23.2H17.3C20.6 23.2 23.3 20.5 23.3 17.2V11.6C23.3 10.6 22.6 9.9 21.6 9.9C21 9.9 20.5 10.2 20.2 10.6C20 9.7 19.2 9.1 18.3 9.1C17.6 9.1 17.1 9.4 16.7 9.9C16.4 9.1 15.6 8.6 14.7 8.6C13.9 8.6 13.2 9 12.9 9.7C12.5 9 11.8 8.6 10.9 8.6Z' fill='url(%23g)' stroke='%2300f0ff' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 14 14, grabbing;
+      }
+
+      html, body, .leaflet-container {
+        cursor: var(--cursor-default);
+      }
+      .leaflet-grab {
+        cursor: var(--cursor-grab);
+      }
+      .leaflet-dragging .leaflet-grab,
+      .leaflet-dragging .leaflet-grab .leaflet-interactive,
+      .leaflet-dragging .leaflet-marker-draggable {
+        cursor: var(--cursor-grabbing) !important;
+      }
+      a,
+      button:not(:disabled),
+      [role='button'],
+      label,
+      .neon-pill,
+      .leaflet-interactive,
+      .leaflet-control-zoom a,
+      article[data-park-key],
+      input[type='range'].synth-range::-webkit-slider-thumb,
+      input[type='range'].synth-range::-moz-range-thumb {
+        cursor: var(--cursor-pointer) !important;
+      }
+      button:disabled {
+        cursor: not-allowed !important;
+      }
+      input[type='search'],
+      input[type='number'],
+      input[type='text'] {
+        cursor: text !important;
+      }
+    }
+
     /* Accessibilité WCAG 2.3.3 : coupe les animations continues si l'utilisateur préfère réduire les mouvements */
     @media (prefers-reduced-motion: reduce) {
       .neon-pill.is-selected {
@@ -472,8 +536,8 @@
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
-            <h1 class="font-display font-black text-xs sm:text-base tracking-wider uppercase bg-gradient-to-r from-synth-cyan via-white to-synth-magenta bg-clip-text text-transparent shrink-0">
-              PGVA.CH
+            <h1 aria-label="PGVA.CH" class="font-display font-black text-xs sm:text-base tracking-wider uppercase shrink-0">
+              <span aria-hidden="true" class="logo-neon-green">PG</span><span aria-hidden="true" class="logo-neon-amber">VA</span><span aria-hidden="true" class="logo-neon-dot">.</span><span aria-hidden="true" class="logo-neon-red">CH</span>
             </h1>
             <span class="hidden sm:inline text-white/25 text-xs" aria-hidden="true">•</span>
             <span class="hidden sm:inline font-display font-bold text-xs tracking-wide text-slate-200 truncate">
@@ -528,13 +592,13 @@
           <span class="text-xs leading-none" aria-hidden="true">⚙</span>
         </button>
 
-        <!-- Indicateur du cycle d'actualisation automatique de 60 secondes -->
+        <!-- Indicateur du cycle d'actualisation automatique de 2 minutes (120s) -->
         <div
-          title="Actualisation automatique toutes les 60 secondes"
+          title="Actualisation automatique toutes les 2 minutes (120s)"
           class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-synth-bg/90 border border-synth-cyan/35 text-[11px] font-mono text-synth-cyan shadow-[0_0_10px_rgba(0,240,255,0.12)]"
         >
           <span class="w-1.5 h-1.5 rounded-full bg-synth-cyan opacity-80" aria-hidden="true"></span>
-          <span id="countdownText" class="tabular-nums">60s</span>
+          <span id="countdownText" class="tabular-nums">120s</span>
         </div>
 
         <!-- Bouton d'actualisation manuelle immédiate -->
@@ -1067,21 +1131,21 @@
           </p>
         </div>
 
-        <!-- 2. Confidentialité, Sécurité & Hébergement (transparence nLPD suisse / RGPD) -->
+        <!-- 2. Transparence Vie privée, Stockage local & Hébergement (nLPD suisse / RGPD) -->
         <div class="p-3 rounded-xl bg-synth-bg/75 border border-synth-purple/35 space-y-1.5 text-[11px]">
           <p class="font-display font-bold text-[11px] uppercase tracking-wider text-purple-300">
-            Vie privée &amp; Hébergement (nLPD / RGPD)
+            Vie privée, Stockage local &amp; Hébergement (nLPD / RGPD)
           </p>
           <ul class="space-y-1 text-slate-300 list-disc pl-4">
             <li><strong class="text-white">Zéro géolocalisation :</strong> votre position GPS n'est jamais demandée ni consultée par le navigateur.</li>
-            <li><strong class="text-white">Zéro cookie &amp; stockage local :</strong> vos réglages (favoris, seuils %, GPS préféré, thème) restent uniquement sur votre appareil (<code class="font-mono text-synth-cyan">localStorage</code>).</li>
-            <li><strong class="text-white">Zéro CDN tiers :</strong> polices et librairies (<code class="font-mono text-slate-200">Leaflet</code>, <code class="font-mono text-slate-200">Tailwind</code>) sont auto-hébergées sur <code class="font-mono text-synth-cyan">pgva.ch</code>. Votre navigateur interroge directement le SITG (<code class="font-mono text-slate-200">app2.ge.ch</code>) et OpenStreetMap.</li>
-            <li><strong class="text-white">Hébergement &amp; Audience :</strong> site statique propulsé par <strong>Cloudflare Pages</strong> avec mesure d'audience agrégée et anonyme sans cookie via <strong>Cloudflare Web Analytics</strong>.</li>
+            <li><strong class="text-white">Stockage local (<code class="font-mono text-synth-cyan">localStorage</code>) :</strong> votre navigateur enregistre localement vos favoris, seuils %, GPS choisi, thème de carte et cache 60s SITG (aucun pistage publicitaire).</li>
+            <li><strong class="text-white">Librairies embarquées :</strong> polices et scripts (<code class="font-mono text-slate-200">Leaflet</code>, <code class="font-mono text-slate-200">Tailwind</code>) sont inclus dans <code class="font-mono text-synth-cyan">./vendor/</code> (aucun appel vers Google Fonts, unpkg ou jsDelivr). En dehors de <code class="font-mono text-synth-cyan">pgva.ch</code>, le navigateur interroge uniquement le SITG (<code class="font-mono text-slate-200">app2.ge.ch</code>) et OpenStreetMap.</li>
+            <li><strong class="text-white">Hébergement CDN &amp; Web Analytics :</strong> site hébergé sur le CDN <strong>Cloudflare Pages</strong> avec statistiques de fréquentation via <strong>Cloudflare Web Analytics</strong>.</li>
           </ul>
         </div>
 
         <!-- 3. Projet Open-Source sur GitHub (Copyleft réseau GNU AGPL v3.0) -->
-        <div class="p-3 rounded-xl bg-gradient-to-r from-synth-magenta/10 via-synth-purple/15 to-synth-cyan/10 border border-synth-magenta/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="p-3 rounded-xl bg-gradient-to-r from-synth-magenta/10 via-synth-purple/15 to-synth-cyan/10 border border-synth-magenta/40 flex flex-col gap-2.5">
           <div class="text-[11px]">
             <p class="font-display font-bold uppercase tracking-wider text-white">
               Open-Source (GNU AGPL v3.0) • DPKoss/pgva.ch
@@ -1094,12 +1158,12 @@
             href="https://github.com/DPKoss/pgva.ch"
             target="_blank"
             rel="noopener noreferrer"
-            class="btn-go-neon px-3 py-2 rounded-xl font-display font-bold text-[11px] tracking-wide text-white inline-flex items-center justify-center gap-1.5 shrink-0"
+            class="btn-go-neon w-full px-3 py-2 rounded-xl font-display font-bold text-[11px] tracking-wide text-white inline-flex items-center justify-center gap-1.5"
           >
             <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.05 11.05 0 015.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0023.5 12C23.5 5.65 18.35.5 12 .5z" />
             </svg>
-            <span>Code source libre sur GitHub — ★ Star le projet</span>
+            <span>Code source libre sur GitHub • ★ Star le projet</span>
           </a>
         </div>
 
@@ -1202,7 +1266,8 @@
       /* Paramètres géographiques, réseau et temporels par défaut */
       const GENEVA_CENTER = [46.2044, 6.1432];
       const GENEVA_DEFAULT_ZOOM = 13;
-      const REFRESH_INTERVAL_SEC = 60;
+      const REFRESH_INTERVAL_SEC = 120;         /* Actualisation automatique toutes les 2 minutes */
+      const MANUAL_COOLDOWN_SEC = 60;           /* Délai minimal de 1 minute entre deux requêtes SITG (même après F5) */
       const SITG_FETCH_TIMEOUT_MS = 15000;
       const MAX_SITG_FEATURES = 2000;
       const STALE_24H_MS = 24 * 60 * 60 * 1000;
@@ -1228,6 +1293,7 @@
         GPS_PREF: 'ge_synth_gps_provider_v2',
         SYNTH_TILES: 'ge_synth_map_filter_v2',
         THRESHOLDS: 'ge_parkings_thresholds_v1',
+        SITG_CACHE: 'ge_synth_sitg_cache_v1',
       };
 
       const GPS_LABELS = {
@@ -1356,7 +1422,7 @@
       const state = {
         rawFeatures: [],                      /* Dernier tableau brut reçu du SITG (permet recalcul immédiat si seuils modifiés) */
         allParkings: [],                      /* Liste nettoyée, dédoublonnée et enrichie des pourcentages/couleurs */
-        favorites: new Set(['cornavin']),     /* Parkings favoris (Cornavin épinglé par défaut) */
+        favorites: new Set(),                 /* Parkings favoris épinglés par l'utilisateur (aucun par défaut) */
         thresholds: { ...DEFAULT_THRESHOLDS },/* Seuils actifs : { dispo: 30, plein: 2 } */
         viewMode: 'mixed',                    /* Mode actif : 'mixed' | 'map' | 'list' */
         synthMapEnabled: true,                /* true = filtre SVG Synthwave, false = OSM couleurs brutes */
@@ -1711,7 +1777,7 @@
 
       function loadPreferences() {
         try {
-          /* 1. Favoris (Cornavin par défaut) */
+          /* 1. Favoris (aucun par défaut tant que l'utilisateur n'en épingle pas) */
           const favRaw = localStorage.getItem(STORAGE_KEYS.FAVORITES);
           if (favRaw) {
             const parsed = JSON.parse(favRaw);
@@ -1719,7 +1785,7 @@
               state.favorites = new Set(parsed);
             }
           } else {
-            state.favorites = new Set(['cornavin']);
+            state.favorites = new Set();
           }
 
           /* 2. Application GPS préférée */
@@ -2029,13 +2095,17 @@
            * - Si placedisponible est absent (!hasFreeReading), on force l'état HORS FLUX ("--%")
            *   afin de ne jamais afficher faussement "PLEIN 0%" en rouge faute de mesure.
            */
-          const effectiveEtat =
-            rawEtat === 0 && rawCapacity <= 0 && usedFallbackCapacity && hasFreeReading
-              ? 1
-              : rawEtat;
-
           const ageMs = timestamp > 0 ? Math.max(0, referenceNow - timestamp) : 0;
           const isOlderThan24h = timestamp > 0 && ageMs > STALE_24H_MS;
+
+          const effectiveEtat =
+            rawEtat === 0 &&
+            rawCapacity <= 0 &&
+            usedFallbackCapacity &&
+            hasFreeReading &&
+            (free > 0 || (timestamp > 0 && !isOlderThan24h))
+              ? 1
+              : rawEtat;
 
           const pctInfo = hasFreeReading
             ? computePercentageStatus(free, capacity, effectiveEtat)
@@ -2228,10 +2298,27 @@
           return true;
         });
 
-        /* Ordre d'affichage : 1. Favoris (★), 2. En service avant Hors flux, 3. % dispo décroissant */
+        /**
+         * Repousse systématiquement en fin de carrousel (MIXTE) et en bas de LISTE
+         * les parkings dont on ne reçoit pas ou plus les données temps réel :
+         * - Rang 0 : Favoris (★) avec flux temps réel actif (< 24h)
+         * - Rang 1 : Autres parkings avec flux temps réel actif (< 24h)
+         * - Rang 2 : Places libres reçues (< 24h) mais capacité absente du SITG
+         * - Rang 3 : Capteur figé depuis plus de 24h (plus de transmission récente)
+         * - Rang 4 : Hors flux / aucune donnée reçue (--%, etat === 0 ou mesure absente)
+         */
+        const getSortRank = (p) => {
+          const hasFreshPct = !p.isOffline && p.hasFreeReading && !p.isOlderThan24h;
+          if (hasFreshPct) return p.isFavorite ? 0 : 1;
+          if (p.isOffline && p.hasFreeReading && p.free > 0 && !p.isOlderThan24h) return 2;
+          if (!p.isOffline && p.isOlderThan24h) return 3;
+          return 4;
+        };
+
         visible.sort((a, b) => {
+          const rankDiff = getSortRank(a) - getSortRank(b);
+          if (rankDiff !== 0) return rankDiff;
           if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1;
-          if (a.isOffline !== b.isOffline) return a.isOffline ? 1 : -1;
           if (b.rawPct !== a.rawPct) return b.rawPct - a.rawPct;
           return a.nom.localeCompare(b.nom, 'fr');
         });
@@ -2529,6 +2616,7 @@
         let hasAnyActiveInZone = false;
 
         for (const p of visibleParkings) {
+          if (p.isOlderThan24h) continue;
           if (!p.isOffline && p.capacity > 0) {
             sumFreeForPct += Math.min(p.free, p.capacity);
             sumCap += p.capacity;
@@ -2843,13 +2931,103 @@
 
       /**
        * =========================================================================
-       * SECTION 15 : REQUÊTE FETCH DIRECTE SITG & RAFRAÎCHISSEMENT AUTO 60S
+       * SECTION 15 : REQUÊTE FETCH SITG, AUTO-REFRESH 2 MIN & ANTI-SPAM 1 MIN (MÊME F5)
        * =========================================================================
+       * Protection anti-ban IP vis-à-vis du serveur SITG :
+       * - Chaque réponse valide est mise en cache dans localStorage (ge_synth_sitg_cache_v1)
+       *   avec son horodatage exact (savedAtMs).
+       * - Tant que moins de 60s (MANUAL_COOLDOWN_SEC) se sont écoulées depuis le dernier relevé
+       *   réussi, le bouton de rafraîchissement manuel reste verrouillé ET tout rechargement de page
+       *   (F5 / Ctrl+F5 / nouvel onglet) réutilise instantanément le cache local sans solliciter le SITG.
        */
+      function readSitgCache() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.SITG_CACHE);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (
+            parsed &&
+            typeof parsed.savedAtMs === 'number' &&
+            Number.isFinite(parsed.savedAtMs) &&
+            parsed.savedAtMs > 0 &&
+            parsed.savedAtMs <= Date.now() + 5000 &&
+            Array.isArray(parsed.features) &&
+            parsed.features.length > 0 &&
+            parsed.features.length <= MAX_SITG_FEATURES
+          ) {
+            return parsed;
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      function writeSitgCache(features, savedAtMs) {
+        try {
+          localStorage.setItem(
+            STORAGE_KEYS.SITG_CACHE,
+            JSON.stringify({ savedAtMs, features })
+          );
+        } catch (_) {}
+      }
+
+      function getManualCooldownRemainingSec() {
+        if (!state.isFeedOnline || state.lastFetchMs <= 0) return 0;
+        const elapsedMs = Date.now() - state.lastFetchMs;
+        if (elapsedMs < 0) return 0;
+        const remMs = MANUAL_COOLDOWN_SEC * 1000 - elapsedMs;
+        return remMs > 0 ? Math.ceil(remMs / 1000) : 0;
+      }
+
+      function syncRefreshButtonState() {
+        if (state.isFetching) {
+          dom.btnRefresh.disabled = true;
+          return;
+        }
+        const waitSec = getManualCooldownRemainingSec();
+        if (waitSec > 0) {
+          dom.btnRefresh.disabled = true;
+          const msg = `Actualisation manuelle verrouillée encore ${waitSec}s (anti-surcharge SITG)`;
+          dom.btnRefresh.title = msg;
+          dom.btnRefresh.setAttribute('aria-label', msg);
+        } else {
+          dom.btnRefresh.disabled = false;
+          const msg = 'Actualiser les données maintenant';
+          dom.btnRefresh.title = msg;
+          dom.btnRefresh.setAttribute('aria-label', msg);
+        }
+      }
+
       async function fetchSitgParkings() {
         if (state.isFetching) return;
-        state.isFetching = true;
 
+        /* 1. Garde-fou persistant (bloque aussi le spam F5 / Ctrl+F5 / multi-onglets < 60s) */
+        const cached = readSitgCache();
+        if (cached) {
+          const cacheAgeMs = Date.now() - cached.savedAtMs;
+          if (cacheAgeMs >= 0 && cacheAgeMs < MANUAL_COOLDOWN_SEC * 1000) {
+            if (state.lastFetchMs !== cached.savedAtMs || state.allParkings.length === 0) {
+              state.rawFeatures = cached.features;
+              state.allParkings = processSitgFeatures(cached.features);
+              state.lastFetchMs = cached.savedAtMs;
+              updateLiveStatusUI(true);
+              dom.sitgTimestampLabel.textContent = `SITG • Flux ${formatFullDateTime(state.maxFluxDateMs)} (maj ${formatShortTime(state.lastFetchMs)})`;
+              renderUI();
+            }
+            const elapsedSec = Math.max(0, Math.floor(cacheAgeMs / 1000));
+            state.countdownSec = Math.max(1, REFRESH_INTERVAL_SEC - elapsedSec);
+            dom.countdownText.textContent = `${state.countdownSec}s`;
+            syncRefreshButtonState();
+            return;
+          }
+        }
+
+        /* 2. Garde-fou en mémoire si localStorage est indisponible en navigation restreinte */
+        if (getManualCooldownRemainingSec() > 0) {
+          syncRefreshButtonState();
+          return;
+        }
+
+        state.isFetching = true;
         dom.btnRefresh.disabled = true;
         dom.refreshIcon.classList.add('animate-spin');
 
@@ -2879,10 +3057,12 @@
             throw new Error(`Réponse SITG hors limites (${data.features.length} entrées)`);
           }
 
+          const nowMs = Date.now();
           state.rawFeatures = data.features;
           state.allParkings = processSitgFeatures(data.features);
-          state.lastFetchMs = Date.now();
+          state.lastFetchMs = nowMs;
           state.countdownSec = REFRESH_INTERVAL_SEC;
+          writeSitgCache(data.features, nowMs);
 
           updateLiveStatusUI(true);
           dom.sitgTimestampLabel.textContent = `SITG • Flux ${formatFullDateTime(state.maxFluxDateMs)} (maj ${formatShortTime(state.lastFetchMs)})`;
@@ -2899,22 +3079,31 @@
         } finally {
           clearTimeout(timeoutId);
           state.isFetching = false;
-          dom.btnRefresh.disabled = false;
           dom.refreshIcon.classList.remove('animate-spin');
           dom.countdownText.textContent = `${state.countdownSec}s`;
+          syncRefreshButtonState();
         }
       }
 
-      /* Cycle d'actualisation toutes les 60s avec mise en veille automatique si l'onglet est caché */
+      /* Cycle d'actualisation toutes les 120s (2 min) avec déverrouillage manuel à 60s (1 min) */
       function startRefreshTimer() {
         if (state.timerId) clearInterval(state.timerId);
 
         state.timerId = setInterval(() => {
-          if (document.hidden) return;
-          state.countdownSec -= 1;
-          if (!state.isFeedOnline && state.countdownSec > 0 && state.countdownSec % 15 === 0) {
-            updateLiveStatusUI(false);
+          if (document.hidden || state.isFetching) return;
+
+          if (state.isFeedOnline && state.lastFetchMs > 0) {
+            const elapsedSec = Math.max(0, Math.floor((Date.now() - state.lastFetchMs) / 1000));
+            state.countdownSec = Math.max(0, REFRESH_INTERVAL_SEC - elapsedSec);
+          } else {
+            state.countdownSec = Math.max(0, state.countdownSec - 1);
+            if (!state.isFeedOnline && state.countdownSec > 0 && state.countdownSec % 15 === 0) {
+              updateLiveStatusUI(false);
+            }
           }
+
+          syncRefreshButtonState();
+
           if (state.countdownSec <= 0) {
             state.countdownSec = REFRESH_INTERVAL_SEC;
             fetchSitgParkings();
@@ -2923,13 +3112,20 @@
         }, 1000);
 
         document.addEventListener('visibilitychange', () => {
-          if (!document.hidden && Date.now() - state.lastFetchMs >= REFRESH_INTERVAL_SEC * 1000) {
+          if (document.hidden) return;
+          if (Date.now() - state.lastFetchMs >= REFRESH_INTERVAL_SEC * 1000) {
             fetchSitgParkings();
+          } else if (state.isFeedOnline && state.lastFetchMs > 0) {
+            const elapsedSec = Math.max(0, Math.floor((Date.now() - state.lastFetchMs) / 1000));
+            state.countdownSec = Math.max(0, REFRESH_INTERVAL_SEC - elapsedSec);
+            dom.countdownText.textContent = `${state.countdownSec}s`;
+            syncRefreshButtonState();
           }
         });
 
         window.addEventListener('offline', () => {
           updateLiveStatusUI(false, 'navigateur hors connexion');
+          syncRefreshButtonState();
         });
         window.addEventListener('online', () => {
           if (!state.isFeedOnline) {
