@@ -95,6 +95,12 @@ def build_expected_headers() -> tuple[str, str]:
 
 /vendor/fonts/*
   Cache-Control: public, max-age=31536000, immutable
+
+/vendor/tailwind.css
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/og-pgva.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
 """
     return csp_hash, headers_content
 
