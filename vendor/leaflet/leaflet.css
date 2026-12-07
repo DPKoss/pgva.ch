@@ -1,3 +1,9 @@
+/* Leaflet 1.9.4 (BSD-2-Clause) - Patch local PGVA.CH :
+ * Les 3 regles background-image pointant vers url(images/layers.png), url(images/layers-2x.png)
+ * et url(images/marker-icon.png) sont remplacees par 'none' (PGVA.CH utilise exclusivement des
+ * marqueurs HTML L.divIcon), evitant ainsi des requetes 404 inutiles.
+ * Empreinte controlee via vendor/SHA256SUMS.
+ */
 /* required styles */
 
 .leaflet-pane,

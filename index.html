@@ -52,14 +52,15 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="PGVA.CH" />
   <meta property="og:locale" content="fr_CH" />
-  <meta property="og:image" content="https://pgva.ch/og-pgva.png" />
+  <meta property="og:image" content="https://pgva.ch/og-pgva.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="PGVA.CH — Disponibilité temps réel des parkings de Genève" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="PGVA.CH // Parkings Genève Temps Réel (% SITG)" />
   <meta name="twitter:description" content="Disponibilité en temps réel (%) des parkings de Genève sur carte néon Synthwave. 100% OpenData SITG." />
-  <meta name="twitter:image" content="https://pgva.ch/og-pgva.png" />
+  <meta name="twitter:image" content="https://pgva.ch/og-pgva.jpg" />
 
   <!-- Immersion Mobile Native (iOS / Android) & Couleur de thème -->
   <meta name="theme-color" content="#090414" />
@@ -672,7 +673,7 @@
   <div id="errorBanner" role="alert" aria-live="polite" class="hidden shrink-0 bg-synth-red/15 border-b border-synth-red/50 px-3 py-2 text-xs text-rose-200 z-30">
     <div class="max-w-[1920px] mx-auto flex items-center justify-between gap-2">
       <span id="errorMessage" class="font-mono text-[11px] truncate">Erreur de liaison avec le serveur SITG.</span>
-      <button id="btnRetryError" type="button" class="px-2.5 py-1 rounded-lg bg-synth-red text-white font-display text-[10px] font-bold uppercase shrink-0">
+      <button id="btnRetryError" type="button" class="px-2.5 py-1 rounded-lg bg-synth-red text-white font-display text-[10px] font-bold uppercase shrink-0 transition disabled:opacity-40">
         Réessayer
       </button>
     </div>
@@ -1266,8 +1267,15 @@
       /* Paramètres géographiques, réseau et temporels par défaut */
       const GENEVA_CENTER = [46.2044, 6.1432];
       const GENEVA_DEFAULT_ZOOM = 13;
-      const REFRESH_INTERVAL_SEC = 120;         /* Actualisation automatique toutes les 2 minutes */
-      const MANUAL_COOLDOWN_SEC = 60;           /* Délai minimal de 1 minute entre deux requêtes SITG (même après F5) */
+      const REFRESH_INTERVAL_SEC = 120;         /* Actualisation automatique nominale toutes les 2 minutes */
+      const REFRESH_JITTER_MAX_SEC = 12;        /* Aléa 0-12s sur le cycle nominal (anti-synchronisation multi-clients) */
+      const MANUAL_COOLDOWN_SEC = 60;           /* Délai minimal de 1 minute après un succès SITG (même après F5) */
+      const ERROR_MIN_MANUAL_COOLDOWN_SEC = 15; /* Délai minimal de 15s sur « Réessayer » / F5 en cas d'erreur réseau */
+      const ERROR_429_MANUAL_COOLDOWN_SEC = 30; /* Délai minimal porté à 30s si le serveur SITG répond HTTP 429 */
+      const ERROR_BACKOFF_BASE_SEC = 30;        /* Backoff initial hors ligne : 30s -> 60s -> 120s -> 240s -> 480s -> 600s */
+      const ERROR_BACKOFF_MAX_SEC = 600;        /* Plafond du backoff exponentiel : 10 minutes */
+      const ERROR_JITTER_MAX_SEC = 15;          /* Aléa 0-15s ajouté au backoff (évite les vagues de relances simultanées) */
+      const ONLINE_RECONNECT_JITTER_MAX_MS = 10000; /* Étalement aléatoire 1-10s au retour réseau (événement online) */
       const SITG_FETCH_TIMEOUT_MS = 15000;
       const MAX_SITG_FEATURES = 2000;
       const STALE_24H_MS = 24 * 60 * 60 * 1000;
@@ -1294,6 +1302,7 @@
         SYNTH_TILES: 'ge_synth_map_filter_v2',
         THRESHOLDS: 'ge_parkings_thresholds_v1',
         SITG_CACHE: 'ge_synth_sitg_cache_v1',
+        SITG_BACKOFF: 'ge_synth_sitg_backoff_v1',
       };
 
       const GPS_LABELS = {
@@ -1434,9 +1443,15 @@
         isFetching: false,                    /* Verrou anti-requêtes simultanées */
         isFeedOnline: true,                   /* État de la dernière liaison SITG (pilote le badge LIVE / HORS LIGNE) */
         lastErrorReason: '',                  /* Motif court de la dernière erreur réseau SITG */
+        lastErrorWas429: false,               /* true si le dernier échec est un rejet HTTP 429 (cooldown renforcé) */
         lastFetchMs: 0,                       /* Timestamp local du dernier fetch réussi */
+        lastAttemptMs: 0,                     /* Timestamp local de la dernière tentative réseau (succès ou échec) */
+        consecutiveFailures: 0,               /* Nombre d'échecs SITG consécutifs pour le backoff exponentiel */
+        currentCycleSec: REFRESH_INTERVAL_SEC,/* Durée effective (avec aléa) du cycle courant en secondes */
+        nextAutoFetchAtMs: 0,                 /* Échéance absolue (ms) de la prochaine requête automatique */
+        onlineRetryTimerId: null,             /* Timer d'étalement aléatoire lors d'un retour de connexion (online) */
         maxFluxDateMs: 0,                     /* Timestamp capteur le plus récent observé dans le flux SITG */
-        countdownSec: REFRESH_INTERVAL_SEC,   /* Compteur 60s affiché dans le header */
+        countdownSec: REFRESH_INTERVAL_SEC,   /* Compteur affiché dans le header */
         timerId: null,                        /* Référence du setInterval 1s */
         map: null,                            /* Instance Leaflet L.Map */
         tileLayer: null,                      /* Couche L.TileLayer active */
@@ -2931,15 +2946,48 @@
 
       /**
        * =========================================================================
-       * SECTION 15 : REQUÊTE FETCH SITG, AUTO-REFRESH 2 MIN & ANTI-SPAM 1 MIN (MÊME F5)
+       * SECTION 15 : REQUÊTE FETCH SITG, AUTO-REFRESH AVEC ALÉA & BACKOFF ANTI-SURCHARGE
        * =========================================================================
-       * Protection anti-ban IP vis-à-vis du serveur SITG :
-       * - Chaque réponse valide est mise en cache dans localStorage (ge_synth_sitg_cache_v1)
-       *   avec son horodatage exact (savedAtMs).
-       * - Tant que moins de 60s (MANUAL_COOLDOWN_SEC) se sont écoulées depuis le dernier relevé
-       *   réussi, le bouton de rafraîchissement manuel reste verrouillé ET tout rechargement de page
-       *   (F5 / Ctrl+F5 / nouvel onglet) réutilise instantanément le cache local sans solliciter le SITG.
+       * Blindage côté client (architecture 100 % statique) vis-à-vis du serveur SITG :
+       * 1. En fonctionnement nominal : cycle auto de 120s + aléa 0-12s (anti-synchronisation),
+       *    et verrouillage de 60s sur le bouton manuel / F5 / multi-onglets via localStorage.
+       * 2. En cas d'erreur réseau ou HTTP (429 / 5xx / timeout) :
+       *    - Backoff exponentiel automatique (30s -> 60s -> 120s -> 240s -> 480s -> plafond 10 min)
+       *      additionné d'un aléa 0-15s (et prise en compte de Retry-After si exposé).
+       *    - Verrouillage manuel minimum de 15s (30s après un HTTP 429) sur les boutons
+       *      « Actualiser » et « Réessayer », persisté dans localStorage contre le spam F5 / multi-onglets.
+       *    - Hydratation de secours depuis le dernier cache valide localStorage si le SITG est
+       *      indisponible dès l'ouverture de la page.
+       *    - Étalement aléatoire de 1 à 10s lors d'un retour de connexion navigateur (événement online).
        */
+      function randomIntInclusive(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function computeNextNormalCycleSec() {
+        return REFRESH_INTERVAL_SEC + randomIntInclusive(0, REFRESH_JITTER_MAX_SEC);
+      }
+
+      function computeBackoffDelaySec(failures, is429, retryAfterSec) {
+        const step = is429 ? Math.max(1, failures) : Math.max(0, failures - 1);
+        const expSec = Math.min(ERROR_BACKOFF_MAX_SEC, ERROR_BACKOFF_BASE_SEC * Math.pow(2, step));
+        const baseSec =
+          retryAfterSec > 0 ? Math.min(ERROR_BACKOFF_MAX_SEC, Math.max(expSec, retryAfterSec)) : expSec;
+        return baseSec + randomIntInclusive(0, ERROR_JITTER_MAX_SEC);
+      }
+
+      function parseRetryAfterHeaderSec(response) {
+        try {
+          const raw = response.headers.get('Retry-After');
+          if (!raw) return 0;
+          const asInt = Number.parseInt(raw, 10);
+          if (Number.isFinite(asInt) && asInt > 0) {
+            return Math.min(ERROR_BACKOFF_MAX_SEC, Math.max(ERROR_BACKOFF_BASE_SEC, asInt));
+          }
+        } catch (_) {}
+        return 0;
+      }
+
       function readSitgCache() {
         try {
           const raw = localStorage.getItem(STORAGE_KEYS.SITG_CACHE);
@@ -2970,69 +3018,218 @@
         } catch (_) {}
       }
 
+      function readSitgBackoff() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.SITG_BACKOFF);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          const now = Date.now();
+          if (
+            !parsed ||
+            typeof parsed.lastAttemptMs !== 'number' ||
+            !Number.isFinite(parsed.lastAttemptMs) ||
+            parsed.lastAttemptMs <= 0 ||
+            parsed.lastAttemptMs > now + 5000
+          ) {
+            return null;
+          }
+          /* Ignore un état d'erreur vieux de plus de 10 minutes */
+          if (now - parsed.lastAttemptMs > ERROR_BACKOFF_MAX_SEC * 1000) {
+            localStorage.removeItem(STORAGE_KEYS.SITG_BACKOFF);
+            return null;
+          }
+          const failures = Math.min(20, Math.max(1, Math.trunc(Number(parsed.consecutiveFailures) || 1)));
+          const maxAllowedNextMs = now + (ERROR_BACKOFF_MAX_SEC + ERROR_JITTER_MAX_SEC + 5) * 1000;
+          const nextAutoFetchAtMs =
+            typeof parsed.nextAutoFetchAtMs === 'number' &&
+            Number.isFinite(parsed.nextAutoFetchAtMs) &&
+            parsed.nextAutoFetchAtMs > 0
+              ? Math.min(maxAllowedNextMs, parsed.nextAutoFetchAtMs)
+              : parsed.lastAttemptMs + ERROR_BACKOFF_BASE_SEC * 1000;
+          const lastErrorReason =
+            typeof parsed.lastErrorReason === 'string' ? parsed.lastErrorReason.slice(0, 60) : 'réseau/CORS';
+          return {
+            lastAttemptMs: parsed.lastAttemptMs,
+            consecutiveFailures: failures,
+            nextAutoFetchAtMs,
+            lastErrorReason,
+            lastErrorWas429: Boolean(parsed.lastErrorWas429),
+          };
+        } catch (_) {}
+        return null;
+      }
+
+      function writeSitgBackoff(entry) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.SITG_BACKOFF, JSON.stringify(entry));
+        } catch (_) {}
+      }
+
+      function clearSitgBackoff() {
+        try {
+          localStorage.removeItem(STORAGE_KEYS.SITG_BACKOFF);
+        } catch (_) {}
+      }
+
+      /* Hydrate le cache connu (même > 60s) pour éviter une carte vide pendant une panne SITG */
+      function hydrateCachedParkingsIfEmpty(cached) {
+        if (!cached || state.allParkings.length > 0) return;
+        state.rawFeatures = cached.features;
+        state.allParkings = processSitgFeatures(cached.features);
+        state.lastFetchMs = cached.savedAtMs;
+        dom.sitgTimestampLabel.textContent = `SITG • Flux ${formatFullDateTime(state.maxFluxDateMs)} (maj ${formatShortTime(state.lastFetchMs)})`;
+        renderUI();
+      }
+
       function getManualCooldownRemainingSec() {
-        if (!state.isFeedOnline || state.lastFetchMs <= 0) return 0;
-        const elapsedMs = Date.now() - state.lastFetchMs;
-        if (elapsedMs < 0) return 0;
-        const remMs = MANUAL_COOLDOWN_SEC * 1000 - elapsedMs;
-        return remMs > 0 ? Math.ceil(remMs / 1000) : 0;
+        const now = Date.now();
+        let remSuccessSec = 0;
+        if (state.lastFetchMs > 0) {
+          const elapsedSuccessMs = now - state.lastFetchMs;
+          if (elapsedSuccessMs >= 0) {
+            const remMs = MANUAL_COOLDOWN_SEC * 1000 - elapsedSuccessMs;
+            if (remMs > 0) remSuccessSec = Math.ceil(remMs / 1000);
+          }
+        }
+
+        let remErrorSec = 0;
+        if (!state.isFeedOnline && state.lastAttemptMs > 0) {
+          const elapsedAttemptMs = now - state.lastAttemptMs;
+          if (elapsedAttemptMs >= 0) {
+            const minErrorSec = state.lastErrorWas429
+              ? ERROR_429_MANUAL_COOLDOWN_SEC
+              : ERROR_MIN_MANUAL_COOLDOWN_SEC;
+            const remMs = minErrorSec * 1000 - elapsedAttemptMs;
+            if (remMs > 0) remErrorSec = Math.ceil(remMs / 1000);
+          }
+        }
+
+        return Math.max(remSuccessSec, remErrorSec);
       }
 
       function syncRefreshButtonState() {
         if (state.isFetching) {
           dom.btnRefresh.disabled = true;
+          if (dom.btnRetryError) {
+            dom.btnRetryError.disabled = true;
+            dom.btnRetryError.textContent = 'Essai…';
+          }
           return;
         }
         const waitSec = getManualCooldownRemainingSec();
         if (waitSec > 0) {
-          dom.btnRefresh.disabled = true;
           const msg = `Actualisation manuelle verrouillée encore ${waitSec}s (anti-surcharge SITG)`;
+          dom.btnRefresh.disabled = true;
           dom.btnRefresh.title = msg;
           dom.btnRefresh.setAttribute('aria-label', msg);
+          if (dom.btnRetryError) {
+            dom.btnRetryError.disabled = true;
+            dom.btnRetryError.textContent = `Réessayer (${waitSec}s)`;
+            dom.btnRetryError.title = msg;
+            dom.btnRetryError.setAttribute('aria-label', msg);
+          }
         } else {
-          dom.btnRefresh.disabled = false;
           const msg = 'Actualiser les données maintenant';
+          dom.btnRefresh.disabled = false;
           dom.btnRefresh.title = msg;
           dom.btnRefresh.setAttribute('aria-label', msg);
+          if (dom.btnRetryError) {
+            dom.btnRetryError.disabled = false;
+            dom.btnRetryError.textContent = 'Réessayer';
+            dom.btnRetryError.title = msg;
+            dom.btnRetryError.setAttribute('aria-label', 'Réessayer la connexion au serveur SITG maintenant');
+          }
         }
       }
 
-      async function fetchSitgParkings() {
+      async function fetchSitgParkings(options) {
+        const isManual = Boolean(options && options.manual);
+        const isBackgroundAuto = Boolean(options && options.background);
         if (state.isFetching) return;
 
-        /* 1. Garde-fou persistant (bloque aussi le spam F5 / Ctrl+F5 / multi-onglets < 60s) */
+        if (state.onlineRetryTimerId) {
+          clearTimeout(state.onlineRetryTimerId);
+          state.onlineRetryTimerId = null;
+        }
+
+        const now = Date.now();
+
+        /* 1. Garde-fou persistant sur succès récent (< 60s : bloque spam F5 / Ctrl+F5 / multi-onglets) */
         const cached = readSitgCache();
         if (cached) {
-          const cacheAgeMs = Date.now() - cached.savedAtMs;
+          const cacheAgeMs = now - cached.savedAtMs;
           if (cacheAgeMs >= 0 && cacheAgeMs < MANUAL_COOLDOWN_SEC * 1000) {
             if (state.lastFetchMs !== cached.savedAtMs || state.allParkings.length === 0) {
               state.rawFeatures = cached.features;
               state.allParkings = processSitgFeatures(cached.features);
               state.lastFetchMs = cached.savedAtMs;
+              state.consecutiveFailures = 0;
+              state.lastErrorWas429 = false;
+              clearSitgBackoff();
               updateLiveStatusUI(true);
               dom.sitgTimestampLabel.textContent = `SITG • Flux ${formatFullDateTime(state.maxFluxDateMs)} (maj ${formatShortTime(state.lastFetchMs)})`;
               renderUI();
             }
-            const elapsedSec = Math.max(0, Math.floor(cacheAgeMs / 1000));
-            state.countdownSec = Math.max(1, REFRESH_INTERVAL_SEC - elapsedSec);
+            if (state.nextAutoFetchAtMs <= now) {
+              state.currentCycleSec = computeNextNormalCycleSec();
+              state.nextAutoFetchAtMs = cached.savedAtMs + state.currentCycleSec * 1000;
+            }
+            state.countdownSec = Math.max(1, Math.ceil((state.nextAutoFetchAtMs - now) / 1000));
             dom.countdownText.textContent = `${state.countdownSec}s`;
             syncRefreshButtonState();
             return;
           }
         }
 
-        /* 2. Garde-fou en mémoire si localStorage est indisponible en navigation restreinte */
-        if (getManualCooldownRemainingSec() > 0) {
+        /* 2. Synchronisation du backoff persistant (anti-spam F5 en panne + anti-doublon multi-onglets) */
+        const storedBackoff = readSitgBackoff();
+        if (storedBackoff && storedBackoff.lastAttemptMs > state.lastAttemptMs) {
+          state.lastAttemptMs = storedBackoff.lastAttemptMs;
+          state.consecutiveFailures = storedBackoff.consecutiveFailures;
+          state.lastErrorReason = storedBackoff.lastErrorReason;
+          state.lastErrorWas429 = storedBackoff.lastErrorWas429;
+          state.isFeedOnline = false;
+          if (storedBackoff.nextAutoFetchAtMs > state.nextAutoFetchAtMs) {
+            state.nextAutoFetchAtMs = storedBackoff.nextAutoFetchAtMs;
+          }
+        }
+
+        /* Si un autre onglet a déjà échoué récemment, les timers de fond respectent l'échéance commune */
+        if (isBackgroundAuto && !isManual && storedBackoff && storedBackoff.nextAutoFetchAtMs > now) {
+          state.nextAutoFetchAtMs = storedBackoff.nextAutoFetchAtMs;
+          hydrateCachedParkingsIfEmpty(cached);
+          updateLiveStatusUI(false, state.lastErrorReason);
+          state.countdownSec = Math.max(1, Math.ceil((storedBackoff.nextAutoFetchAtMs - now) / 1000));
+          dom.countdownText.textContent = `${state.countdownSec}s`;
+          syncRefreshButtonState();
+          return;
+        }
+
+        /* 3. Garde-fou de cooldown minimal (60s après succès, 15s après erreur, 30s après HTTP 429) */
+        const waitLockSec = getManualCooldownRemainingSec();
+        if (waitLockSec > 0) {
+          hydrateCachedParkingsIfEmpty(cached);
+          if (!state.isFeedOnline) {
+            updateLiveStatusUI(false, state.lastErrorReason);
+          }
+          if (state.nextAutoFetchAtMs <= now) {
+            state.nextAutoFetchAtMs = now + waitLockSec * 1000;
+          }
+          state.countdownSec = Math.max(1, Math.ceil((state.nextAutoFetchAtMs - now) / 1000));
+          dom.countdownText.textContent = `${state.countdownSec}s`;
           syncRefreshButtonState();
           return;
         }
 
         state.isFetching = true;
-        dom.btnRefresh.disabled = true;
+        state.lastAttemptMs = now;
+        syncRefreshButtonState();
         dom.refreshIcon.classList.add('animate-spin');
 
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), SITG_FETCH_TIMEOUT_MS);
+        let httpStatus = 0;
+        let retryAfterHeaderSec = 0;
 
         try {
           const response = await fetch(API_URL, {
@@ -3042,7 +3239,9 @@
             signal: controller.signal,
           });
 
+          httpStatus = response.status;
           if (!response.ok) {
+            retryAfterHeaderSec = parseRetryAfterHeaderSec(response);
             throw new Error(`HTTP ${response.status}`);
           }
 
@@ -3061,7 +3260,13 @@
           state.rawFeatures = data.features;
           state.allParkings = processSitgFeatures(data.features);
           state.lastFetchMs = nowMs;
-          state.countdownSec = REFRESH_INTERVAL_SEC;
+          state.lastAttemptMs = nowMs;
+          state.consecutiveFailures = 0;
+          state.lastErrorWas429 = false;
+          state.currentCycleSec = computeNextNormalCycleSec();
+          state.nextAutoFetchAtMs = nowMs + state.currentCycleSec * 1000;
+          state.countdownSec = state.currentCycleSec;
+          clearSitgBackoff();
           writeSitgCache(data.features, nowMs);
 
           updateLiveStatusUI(true);
@@ -3070,67 +3275,113 @@
           renderUI();
         } catch (err) {
           console.error('Erreur chargement SITG :', err);
+          hydrateCachedParkingsIfEmpty(cached);
+
           const errReason =
             err && err.name === 'AbortError'
               ? 'délai dépassé 15s'
               : err?.message || 'réseau/CORS';
+          const is429 = httpStatus === 429;
+          const failNowMs = Date.now();
+
+          state.lastAttemptMs = failNowMs;
+          state.lastErrorWas429 = is429;
+          state.consecutiveFailures = Math.min(20, state.consecutiveFailures + 1);
+
+          const retrySec = computeBackoffDelaySec(
+            state.consecutiveFailures,
+            is429,
+            retryAfterHeaderSec
+          );
+          state.nextAutoFetchAtMs = failNowMs + retrySec * 1000;
+          state.countdownSec = retrySec;
+
+          writeSitgBackoff({
+            lastAttemptMs: failNowMs,
+            consecutiveFailures: state.consecutiveFailures,
+            nextAutoFetchAtMs: state.nextAutoFetchAtMs,
+            lastErrorReason: errReason,
+            lastErrorWas429: is429,
+          });
+
           updateLiveStatusUI(false, errReason);
-          state.countdownSec = REFRESH_INTERVAL_SEC;
         } finally {
           clearTimeout(timeoutId);
           state.isFetching = false;
           dom.refreshIcon.classList.remove('animate-spin');
-          dom.countdownText.textContent = `${state.countdownSec}s`;
+          dom.countdownText.textContent = `${Math.max(0, state.countdownSec)}s`;
           syncRefreshButtonState();
         }
       }
 
-      /* Cycle d'actualisation toutes les 120s (2 min) avec déverrouillage manuel à 60s (1 min) */
+      /* Cycle d'actualisation avec aléa et backoff exponentiel piloté par horloge absolue */
       function startRefreshTimer() {
         if (state.timerId) clearInterval(state.timerId);
 
         state.timerId = setInterval(() => {
           if (document.hidden || state.isFetching) return;
 
-          if (state.isFeedOnline && state.lastFetchMs > 0) {
-            const elapsedSec = Math.max(0, Math.floor((Date.now() - state.lastFetchMs) / 1000));
-            state.countdownSec = Math.max(0, REFRESH_INTERVAL_SEC - elapsedSec);
+          if (state.nextAutoFetchAtMs > 0) {
+            state.countdownSec = Math.max(0, Math.ceil((state.nextAutoFetchAtMs - Date.now()) / 1000));
           } else {
             state.countdownSec = Math.max(0, state.countdownSec - 1);
-            if (!state.isFeedOnline && state.countdownSec > 0 && state.countdownSec % 15 === 0) {
-              updateLiveStatusUI(false);
-            }
+          }
+
+          if (!state.isFeedOnline && state.countdownSec > 0 && state.countdownSec % 15 === 0) {
+            updateLiveStatusUI(false);
           }
 
           syncRefreshButtonState();
 
           if (state.countdownSec <= 0) {
-            state.countdownSec = REFRESH_INTERVAL_SEC;
-            fetchSitgParkings();
+            fetchSitgParkings({ background: true });
           }
           dom.countdownText.textContent = `${Math.max(0, state.countdownSec)}s`;
         }, 1000);
 
         document.addEventListener('visibilitychange', () => {
-          if (document.hidden) return;
-          if (Date.now() - state.lastFetchMs >= REFRESH_INTERVAL_SEC * 1000) {
-            fetchSitgParkings();
-          } else if (state.isFeedOnline && state.lastFetchMs > 0) {
-            const elapsedSec = Math.max(0, Math.floor((Date.now() - state.lastFetchMs) / 1000));
-            state.countdownSec = Math.max(0, REFRESH_INTERVAL_SEC - elapsedSec);
-            dom.countdownText.textContent = `${state.countdownSec}s`;
+          if (document.hidden || state.isFetching) return;
+          const now = Date.now();
+          if (state.nextAutoFetchAtMs > 0 && now >= state.nextAutoFetchAtMs) {
+            fetchSitgParkings({ background: true });
+          } else {
+            if (state.nextAutoFetchAtMs > 0) {
+              state.countdownSec = Math.max(1, Math.ceil((state.nextAutoFetchAtMs - now) / 1000));
+            }
+            if (!state.isFeedOnline) {
+              updateLiveStatusUI(false);
+            }
+            dom.countdownText.textContent = `${Math.max(0, state.countdownSec)}s`;
             syncRefreshButtonState();
           }
         });
 
         window.addEventListener('offline', () => {
+          if (state.onlineRetryTimerId) {
+            clearTimeout(state.onlineRetryTimerId);
+            state.onlineRetryTimerId = null;
+          }
           updateLiveStatusUI(false, 'navigateur hors connexion');
           syncRefreshButtonState();
         });
+
         window.addEventListener('online', () => {
-          if (!state.isFeedOnline) {
-            fetchSitgParkings();
-          }
+          if (state.isFeedOnline || state.isFetching || state.onlineRetryTimerId) return;
+          /* Étalement aléatoire 1-10s pour éviter qu'une flotte mobile reconnectée frappe le SITG ensemble */
+          const jitterMs = randomIntInclusive(1000, ONLINE_RECONNECT_JITTER_MAX_MS);
+          const lockMs = getManualCooldownRemainingSec() * 1000;
+          const waitMs = Math.max(jitterMs, lockMs);
+          state.nextAutoFetchAtMs = Date.now() + waitMs;
+          state.countdownSec = Math.max(1, Math.ceil(waitMs / 1000));
+          dom.countdownText.textContent = `${state.countdownSec}s`;
+          syncRefreshButtonState();
+
+          state.onlineRetryTimerId = setTimeout(() => {
+            state.onlineRetryTimerId = null;
+            if (!document.hidden) {
+              fetchSitgParkings();
+            }
+          }, waitMs);
         });
       }
 
@@ -3141,8 +3392,8 @@
        */
       function bindEvents() {
         /* Rafraîchissement manuel */
-        dom.btnRefresh.addEventListener('click', () => fetchSitgParkings());
-        dom.btnRetryError.addEventListener('click', () => fetchSitgParkings());
+        dom.btnRefresh.addEventListener('click', () => fetchSitgParkings({ manual: true }));
+        dom.btnRetryError.addEventListener('click', () => fetchSitgParkings({ manual: true }));
 
         /* Changement de mode MIXTE / CARTE / LISTE */
         dom.viewTabs.forEach((btn) => {

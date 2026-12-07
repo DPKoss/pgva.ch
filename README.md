@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://pgva.ch">
-  <img src="./og-pgva.png" alt="PGVA.CH - Disponibilité temps réel des parkings publics de Genève" width="100%" />
+  <img src="./og-pgva.jpg" alt="PGVA.CH - Disponibilité temps réel des parkings publics de Genève" width="100%" />
 </a>
 
 # PGVA.CH // Parkings Genève Temps Réel (`% SITG`)
@@ -53,7 +53,7 @@ En ouverture locale (`file://`, donc sans en-tête `Referer`) ou dans certaines 
 - En `http(s):`, une sonde `fetch()` (`cache: 'default'`, timeout `700 ms`, résultat gardé en `sessionStorage`) vérifie `res.ok && res.status === 200`, avec bascule de secours sur OpenStreetMap France après 3 erreurs tuiles.
 
 ### Nettoyage du flux SITG et géodésie suisse (`LV95 -> WGS84`)
-Le service ArcGIS REST `Parkings_LAST` du SITG est interrogé automatiquement toutes les 2 minutes (`120 s`, `AbortController` 15 s, mise en veille quand l'onglet est masqué), avec un verrouillage anti-surcharge de 1 minute (`60 s`) sur l'actualisation manuelle conservé dans `localStorage` même en cas de rechargements répétés (`F5`) :
+Le service ArcGIS REST `Parkings_LAST` du SITG est interrogé automatiquement toutes les 2 minutes (`120 s` + aléa anti-synchronisation, `AbortController` 15 s, mise en veille quand l'onglet est masqué), avec un verrouillage anti-surcharge de 1 minute (`60 s`) après un relevé réussi, et en cas d'erreur réseau un *backoff* exponentiel avec aléa (`30 s` → `10 min`) assorti d'un délai manuel minimal (`15 s`, ou `30 s` sur `HTTP 429`) conservés dans `localStorage` même en cas de rechargements répétés (`F5`) :
 - Conversion mathématique Swisstopo `CH1903+ / LV95 -> WGS84` si le serveur renvoie des coordonnées planes suisses (`E > 2'000'000`, `N > 1'000'000`) et contrôle par *bounding-box* du bassin genevois.
 - Dédoublonnage par nom normalisé (ex. *Mont-Blanc*) privilégiant les entrées actives ayant une capacité et un comptage valides, puis la date capteur la plus récente (plafonnée à `+1 h` contre les horloges décalées).
 - Gestion explicite des cas particuliers : une mesure absente (`null`) passe en `HORS FLUX` (`--%`) au lieu d'afficher faussement `PLEIN 0%`, une capacité de secours affiche le badge `cap. réf.`, et une donnée figée depuis plus de 24 h est atténuée visuellement sans masquer le parking.
@@ -65,7 +65,7 @@ Le service ArcGIS REST `Parkings_LAST` du SITG est interrogé automatiquement to
 - **Zéro géolocalisation** : l'application ne demande ni ne lit jamais votre position GPS (`navigator.geolocation` absent du code et bloqué côté navigateur par `Permissions-Policy: geolocation=()`).
 - **Stockage local dans le navigateur (`localStorage`)** : vos favoris, vos seuils `%`, l'application GPS choisie, le thème de carte et le cache de 60 s des données SITG sont enregistrés localement dans le navigateur (`localStorage`, équivalent fonctionnel d'un cookie local, sans pistage publicitaire).
 - **Hébergement CDN Cloudflare et Web Analytics** : le site `pgva.ch` est hébergé et distribué sur le réseau CDN **Cloudflare Pages**, avec **Cloudflare Web Analytics** activé pour mesurer la fréquentation globale du site.
-- **Librairies et polices embarquées** : les polices `.woff2` (`Inter`, `Orbitron`, `Rajdhani`, `Share Tech Mono`), `Leaflet 1.9.4` (vérifié par SHA-256) et `Tailwind CSS v3.4.17` pré-compilé sont inclus directement dans `./vendor/` (aucun chargement externe chez Google Fonts, unpkg ou jsDelivr). En dehors de `pgva.ch`, votre navigateur contacte uniquement le serveur public du SITG (`app2.ge.ch`) et les serveurs de tuiles OpenStreetMap.
+- **Librairies et polices embarquées** : les polices `.woff2` (`Inter`, `Orbitron`, `Rajdhani`, `Share Tech Mono`), `Leaflet 1.9.4` (`leaflet.js` officiel + `leaflet.css` avec les 3 `url(images/*.png)` neutralisées en `none` puisque PGVA.CH n'utilise que des `L.divIcon` HTML) et `Tailwind CSS v3.4.17` pré-compilé sont inclus directement dans `./vendor/` et contrôlés intégralement par `vendor/SHA256SUMS` (aucun chargement externe chez Google Fonts, unpkg ou jsDelivr). En dehors de `pgva.ch`, votre navigateur contacte uniquement le serveur public du SITG (`app2.ge.ch`) et les serveurs de tuiles OpenStreetMap.
 - **CSP et en-têtes HTTP** : `Content-Security-Policy` stricte avec hash SHA-256 du script inline générée dans `_headers` (`default-src 'none'`, `object-src 'none'`, `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`). HTTPS / HSTS géré par Cloudflare.
 
 ---
@@ -85,7 +85,7 @@ Aucun besoin de Node.js : seuls les scripts Python 3.10+ standard servent à vé
 pgva.ch/
 ├── index.html                 # Application complète (HTML5 + CSS + JS commenté en français)
 ├── _headers                   # En-têtes HTTP Cloudflare Pages et CSP SHA-256
-├── og-pgva.png                # Image OpenGraph (1200x630)
+├── og-pgva.jpg                # Image OpenGraph (1200x630, Jpegli 4:4:4)
 ├── vendor/                    # Ressources locales versionnées (Tailwind, Leaflet, polices .woff2)
 └── build/
     ├── tailwind.config.js     # Configuration Tailwind CSS v3
@@ -103,7 +103,7 @@ python build/update_csp_hash.py
 # Vérifier sans écriture l'absence de librairies externes non autorisées et la synchronisation CSP
 python build/update_csp_hash.py --check
 
-# Assembler le dossier de production ./dist/
+# Assembler le dossier de production ./dist/ (contrôle vendor/SHA256SUMS + cache-busting ?v=<sha256>)
 python build/package_dist.py
 ```
 
@@ -111,6 +111,7 @@ Si de nouvelles classes Tailwind sont ajoutées dans `index.html`, recompiler `v
 
 ```bash
 ./tailwindcss -c ./build/tailwind.config.js -i ./build/tailwind.input.css -o ./vendor/tailwind.css --minify
+python build/package_dist.py --update-vendor-sums
 ```
 
 ### 3. Déploiement Cloudflare Pages

@@ -1,7 +1,7 @@
 # Copyright (C) 2026 DPKoss — SPDX-License-Identifier: AGPL-3.0-or-later
 # Pipeline d'intégration continue et de publication des Releases officielles — PGVA.CH
-# Sécurité supply-chain : aucune Action tierce non officielle (uniquement actions/checkout@v4
-# et les outils préinstallés du runner Ubuntu : python3, curl, sha256sum, zip, gh).
+# Sécurité supply-chain : aucune Action tierce non officielle (uniquement actions/checkout épinglé par SHA
+# avec persist-credentials: false, et les outils préinstallés du runner Ubuntu : python3, curl, sha256sum, zip, gh).
 # Compatible nativement avec le format d'objets Git standard SHA-1 de GitHub.
 
 name: CI & Release — PGVA.CH
@@ -23,7 +23,9 @@ jobs:
 
     steps:
       - name: Checkout du dépôt
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
       - name: Téléchargement & vérification officielle de Tailwind CSS v3.4.17
         shell: bash
@@ -69,24 +71,27 @@ jobs:
         shell: bash
         run: python3 ./build/update_csp_hash.py --check
 
-      - name: Vérification d'intégrité de Leaflet 1.9.4 (vendor/leaflet/leaflet.js)
+      - name: Vérification d'intégrité complète de ./vendor/ (SHA256SUMS + Leaflet 1.9.4 officiel)
         shell: bash
         run: |
           set -euo pipefail
           # Correspond à l'empreinte officielle SRI sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=
           echo "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a  vendor/leaflet/leaflet.js" | sha256sum --check --strict
+          sha256sum --check --strict vendor/SHA256SUMS
 
-      - name: Validation du packaging de production (./dist/)
+      - name: Validation du packaging de production et du cache-busting (./dist/)
         shell: bash
         run: |
           set -euo pipefail
           python3 ./build/package_dist.py
           test -f ./dist/index.html
           test -f ./dist/_headers
-          test -f ./dist/og-pgva.png
+          test -f ./dist/og-pgva.jpg
           test -f ./dist/vendor/tailwind.css
           test -f ./dist/vendor/leaflet/leaflet.js
           test -f ./dist/vendor/fonts/fonts.css
+          test ! -e ./dist/vendor/SHA256SUMS
+          grep -Eq '\./vendor/tailwind\.css\?v=[0-9a-f]{10}' ./dist/index.html
 
   release:
     name: Publication GitHub Release (Archive autonome & SHA256SUMS)
@@ -99,9 +104,10 @@ jobs:
 
     steps:
       - name: Checkout du tag
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Assemblage de ./dist/, création de l'archive .zip et des empreintes
         shell: bash
