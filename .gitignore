@@ -1,0 +1,26 @@
+# Documents de travail internes (exclus du dépôt public DPKoss/pgva.ch)
+Lisez moi parking.md
+AUDIT_SECURITE_PLAN_ACTION.md
+NEXT_STEPS.md
+index.old.html
+
+# Artefacts de packaging, Python & binaires Tailwind standalone locaux
+dist/
+pgva.ch-*.zip
+SHA256SUMS.txt
+__pycache__/
+*.py[cod]
+tailwindcss
+tailwindcss.exe
+tailwindcss-*
+node_modules/
+*.log
+
+# Fichiers système, variables locales & éditeurs
+.DS_Store
+Thumbs.db
+desktop.ini
+.env
+.env.*
+.vscode/
+.idea/

@@ -1,0 +1,3167 @@
+<!DOCTYPE html>
+<!--
+  =============================================================================
+  PGVA.CH — Parkings Genève Temps Réel (% SITG)
+  Copyright (C) 2026 DPKoss — Code source : https://github.com/DPKoss/pgva.ch
+  SPDX-License-Identifier: AGPL-3.0-or-later
+
+  LICENCE LOGICIELLE (GNU AFFERO GENERAL PUBLIC LICENSE v3.0) :
+  Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le modifier
+  selon les termes de la GNU Affero General Public License (AGPL v3.0) publiée par la
+  Free Software Foundation (version 3 ou ultérieure). Conformément à la section 13 de
+  l'AGPL v3.0, toute mise à disposition d'une version modifiée à travers un réseau ou
+  service web impose d'offrir aux utilisateurs l'accès au code source complet correspondant
+  sous la même licence. Aucune garantie n'est fournie (voir fichier LICENSE).
+
+  CRÉDITS OPENDATA, ÉTHIQUE & MENTIONS LÉGALES :
+  - Données publiques ouvertes (OpenData) mises à disposition par l'État de Genève /
+    Office cantonal des transports (OTC) via le SITG :
+      -> Fiche officielle : https://sitg.ge.ch/donnees/otc-parking
+      -> Flux temps réel  : Parkings_LAST (FeatureServer ArcGIS REST)
+  - Cartographie libre : © OpenStreetMap contributors, SOSM (osm.ch) & OSM France.
+  - Vie privée & Sécurité : zéro géolocalisation navigateur, zéro cookie, librairies
+    et polices 100 % auto-hébergées (zéro CDN tiers), hébergement Cloudflare Pages
+    avec statistiques agrégées sans cookie (Cloudflare Web Analytics).
+  - Indépendance : Projet citoyen open-source indépendant et non commercial.
+    Non affilié à l'État de Genève, à la Fondation des Parkings ni à Genève Aéroport.
+  =============================================================================
+-->
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!--
+    ===========================================================================
+    ⚠️ AVERTISSEMENT CRITIQUE ANTI-RÉGRESSION (POUR TOUT AGENT IA / DÉVELOPPEUR) ⚠️
+    1. Conserver impérativement <meta name="referrer" content="strict-origin-when-cross-origin" />.
+    2. Ne JAMAIS ajouter d'attribut crossorigin="" sur Leaflet ni d'option crossOrigin sur L.tileLayer.
+    3. Ne JAMAIS remplacer resolveInitialOsmEndpoint() (sonde fetch()) par new Image() / <img> :
+       tile.openstreetmap.org renvoie ses blocages HTTP 403 sous forme d'une vraie image PNG valide
+       ("403 Access blocked") qui déclenche "onload" sur new Image() au lieu de "onerror" !
+    ===========================================================================
+  -->
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>PGVA.CH // Parkings Genève Temps Réel (% SITG)</title>
+
+  <!-- SEO & Aperçu Social / Viralité (OpenGraph & Carte X/Twitter) -->
+  <meta name="description" content="Disponibilité en temps réel (%) des parkings publics de Genève sur carte néon Synthwave. Données officielles OpenData SITG, zéro géolocalisation, open-source." />
+  <meta property="og:title" content="PGVA.CH // Parkings Genève Temps Réel (% SITG)" />
+  <meta property="og:description" content="Disponibilité en temps réel (%) des parkings de Genève : carte interactive Synthwave, jauges configurables et guidage GPS en un clic. 100% OpenData SITG." />
+  <meta property="og:url" content="https://pgva.ch" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="PGVA.CH" />
+  <meta property="og:locale" content="fr_CH" />
+  <meta property="og:image" content="https://pgva.ch/og-pgva.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="PGVA.CH — Disponibilité temps réel des parkings de Genève" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="PGVA.CH // Parkings Genève Temps Réel (% SITG)" />
+  <meta name="twitter:description" content="Disponibilité en temps réel (%) des parkings de Genève sur carte néon Synthwave. 100% OpenData SITG." />
+  <meta name="twitter:image" content="https://pgva.ch/og-pgva.png" />
+
+  <!-- Immersion Mobile Native (iOS / Android) & Couleur de thème -->
+  <meta name="theme-color" content="#090414" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PGVA.ch" />
+
+  <!-- Favicon SVG Néon inline (fond #090414, bordure dégradée #ff2a85 -> #00f0ff, monogramme P% cyan lumineux) -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ff2a85'/%3E%3Cstop offset='50%25' stop-color='%239d4edd'/%3E%3Cstop offset='100%25' stop-color='%2300f0ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='3' y='3' width='58' height='58' rx='14' fill='%23090414' stroke='url(%23g)' stroke-width='4'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Orbitron,Arial,sans-serif' font-weight='900' font-size='25' fill='%2300f0ff'%3EP%25%3C/text%3E%3C/svg%3E"
+  />
+
+  <!--
+    RESSOURCES 100 % AUTO-HÉBERGÉES (ZÉRO CDN TIERS — SÉCURITÉ SUPPLY-CHAIN & CONFORMITÉ nLPD) :
+    - Polices locales (.woff2) : Inter, Orbitron, Rajdhani, Share Tech Mono
+    - Tailwind CSS v3 pré-compilé : uniquement les classes utilisées par l'application
+    - Leaflet 1.9.4 local : chargé sans attribut crossorigin="" (intégrité SHA-256 vérifiée)
+  -->
+  <link rel="stylesheet" href="./vendor/fonts/fonts.css" />
+  <link rel="stylesheet" href="./vendor/tailwind.css" />
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
+  <script src="./vendor/leaflet/leaflet.js"></script>
+
+  <style>
+    /* ==========================================================================
+       1. STRUCTURE PLEIN ÉCRAN MOBILE-FIRST (100dvh évite le saut de barre URL mobile)
+       ========================================================================== */
+    html, body {
+      height: 100dvh;
+      width: 100vw;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #090414;
+      color: #f1f5f9;
+    }
+
+    /* Dégradés radiaux atmosphériques Synthwave / Outrun en arrière-plan */
+    .synth-backdrop {
+      background:
+        radial-gradient(circle at 18% 0%, rgba(255, 42, 133, 0.16), transparent 44%),
+        radial-gradient(circle at 85% 10%, rgba(0, 240, 255, 0.14), transparent 46%),
+        linear-gradient(180deg, #090414 0%, #140a29 100%);
+    }
+
+    /* Effet Glassmorphism sombre utilisé sur les barres, fiches, légendes et modales */
+    .synth-glass {
+      background: rgba(20, 10, 41, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    /* ==========================================================================
+       2. ISOLATION DU FILTRE SYNTHWAVE SUR LES TUILES OPENSTREETMAP UNIQUEMENT
+       Le filtre SVG #synthwave-osm est appliqué EXCLUSIVEMENT sur .leaflet-tile-pane.
+       Ainsi, .leaflet-marker-pane (qui contient nos pilules néon vert/ambre/rouge)
+       conserve ses vraies couleurs lumineuses sans aucune altération chromatique.
+       ========================================================================== */
+    .leaflet-container {
+      background: #0b0518 !important;
+      font-family: 'Inter', sans-serif;
+    }
+    .leaflet-container.raw-osm-mode {
+      background: #e2e8f0 !important;
+    }
+    .leaflet-tile-pane {
+      filter: url(#synthwave-osm) contrast(1.18) saturate(1.25);
+      transition: filter 0.25s ease;
+    }
+    /* Désactivation instantanée du filtre lorsque l'utilisateur bascule en mode ☀ OSM */
+    .leaflet-container.raw-osm-mode .leaflet-tile-pane {
+      filter: none !important;
+    }
+
+    /* Vignettage et lueur d'horizon Synthwave superposés sans capturer les clics souris/tactiles */
+    .synth-map-vignette {
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(255, 42, 133, 0.13) 0%, rgba(0, 240, 255, 0.05) 18%, transparent 40%),
+        radial-gradient(circle at 50% 48%, transparent 54%, rgba(9, 4, 20, 0.64) 100%);
+      transition: opacity 0.25s ease;
+    }
+    .synth-map-vignette.is-hidden {
+      opacity: 0;
+    }
+
+    /* ==========================================================================
+       3. HABILLAGE NÉON DES CONTRÔLES NATIFS LEAFLET (ZOOM & ATTRIBUTION OSM)
+       ========================================================================== */
+    .leaflet-control-zoom {
+      border: 1px solid rgba(0, 240, 255, 0.38) !important;
+      border-radius: 12px !important;
+      overflow: hidden;
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.18) !important;
+    }
+    .leaflet-control-zoom a {
+      background: rgba(20, 10, 41, 0.92) !important;
+      color: #00f0ff !important;
+      border-bottom: 1px solid rgba(157, 78, 221, 0.32) !important;
+      font-family: 'Orbitron', sans-serif !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background: rgba(255, 42, 133, 0.28) !important;
+      color: #ffffff !important;
+    }
+    .leaflet-control-attribution {
+      background: rgba(9, 4, 20, 0.78) !important;
+      color: rgba(203, 213, 225, 0.72) !important;
+      font-size: 9px !important;
+      border-top-left-radius: 8px;
+      backdrop-filter: blur(4px);
+    }
+    .leaflet-control-attribution a {
+      color: #00f0ff !important;
+    }
+
+    /* ==========================================================================
+       4. CARROUSEL HORIZONTAL TACTILE (VUE MIXTE) & BARRES DE DÉFILEMENT
+       ========================================================================== */
+    .carousel-track {
+      display: flex;
+      flex-direction: row;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .carousel-track::-webkit-scrollbar {
+      display: none;
+    }
+    .carousel-card {
+      scroll-snap-align: center;
+      flex: 0 0 auto;
+    }
+    .carousel-fade-overlay {
+      background: linear-gradient(to top, #090414 0%, rgba(9, 4, 20, 0.88) 52%, transparent 100%);
+    }
+
+    /* Barre de défilement personnalisée pour la vue LISTE plein écran */
+    .neon-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .neon-scroll::-webkit-scrollbar-track {
+      background: rgba(9, 4, 20, 0.6);
+    }
+    .neon-scroll::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #00f0ff, #ff2a85);
+      border-radius: 9999px;
+    }
+
+    /* ==========================================================================
+       5. PILULES MARQUEURS NÉON SUR LA CARTE (AFFICHAGE EN POURCENTAGE %)
+       Chaque pilule possède une pointe inférieure CSS (::after) pointant sur le parking
+       et adopte la couleur correspondant à son état : Dispo / Tendu / Plein / Hors flux.
+       ========================================================================== */
+    .neon-marker-wrapper {
+      background: transparent;
+      border: none;
+    }
+    .neon-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-width: 54px;
+      height: 29px;
+      padding: 0 9px;
+      border-radius: 9999px;
+      font-family: 'Share Tech Mono', monospace;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      background: rgba(14, 7, 30, 0.95);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .neon-pill::after {
+      content: '';
+      position: absolute;
+      bottom: -5px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 5px 5px 0 5px;
+      border-style: solid;
+    }
+
+    /* VERT : Dispo (> seuilDispo, défaut > 30%) */
+    .pill-green {
+      color: #00ffa3;
+      border: 1.5px solid #00ffa3;
+      box-shadow: 0 0 11px rgba(0, 255, 163, 0.5), inset 0 0 6px rgba(0, 255, 163, 0.2);
+    }
+    .pill-green::after { border-color: #00ffa3 transparent transparent transparent; }
+
+    /* ORANGE/AMBRE : Tendu (entre seuilPlein et seuilDispo inclus, défaut 2% à 30%) */
+    .pill-amber {
+      color: #ffb800;
+      border: 1.5px solid #ffb800;
+      box-shadow: 0 0 11px rgba(255, 184, 0, 0.5), inset 0 0 6px rgba(255, 184, 0, 0.2);
+    }
+    .pill-amber::after { border-color: #ffb800 transparent transparent transparent; }
+
+    /* ROUGE/MAGENTA : Plein (< seuilPlein, défaut < 2%, ou 0 place disponible) */
+    .pill-red {
+      color: #ff2a6d;
+      border: 1.5px solid #ff2a6d;
+      box-shadow: 0 0 13px rgba(255, 42, 109, 0.65), inset 0 0 6px rgba(255, 42, 109, 0.25);
+    }
+    .pill-red::after { border-color: #ff2a6d transparent transparent transparent; }
+
+    /* GRIS/VIOLET : Hors flux (etat === 0 ou capacite <= 0 -> --%) */
+    .pill-offline {
+      color: #cbd5e1;
+      border: 1.5px dashed #9d4edd;
+      box-shadow: 0 0 10px rgba(157, 78, 221, 0.35);
+    }
+    .pill-offline::after { border-color: #9d4edd transparent transparent transparent; }
+
+    /* Animation de pulsation néon lorsqu'un parking est sélectionné par l'utilisateur */
+    @keyframes neonPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 2px #ffffff, 0 0 18px #ff2a85, 0 0 34px #00f0ff;
+      }
+      50% {
+        box-shadow: 0 0 0 3px #00f0ff, 0 0 26px #00f0ff, 0 0 46px #ff2a85;
+      }
+    }
+    .neon-pill.is-selected {
+      transform: scale(1.24) translateY(-4px);
+      background: #1a0b36;
+      color: #ffffff !important;
+      border-color: #00f0ff !important;
+      animation: neonPulse 1.5s infinite ease-in-out;
+      z-index: 9999 !important;
+    }
+    .neon-pill.is-selected::after {
+      border-color: #00f0ff transparent transparent transparent;
+    }
+
+    /* Bordure lumineuse sur la fiche du carrousel ou de la liste sélectionnée */
+    .synth-card-selected {
+      border-color: #00f0ff !important;
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.4), inset 0 0 14px rgba(255, 42, 133, 0.18) !important;
+    }
+
+    /* Atténuation visuelle franche pour un relevé capteur figé > 24h (sans masquer le parking) */
+    .neon-pill.is-stale {
+      opacity: 0.62;
+      filter: saturate(0.45);
+      border-style: dashed;
+    }
+    .neon-pill.is-selected.is-stale {
+      opacity: 0.94;
+      filter: none;
+    }
+    .synth-card-stale {
+      opacity: 0.72;
+      filter: saturate(0.6);
+    }
+    .synth-card-stale:hover,
+    .synth-card-stale.synth-card-selected {
+      opacity: 0.96;
+      filter: saturate(0.88);
+    }
+
+    /* Bouton d'action principal "Y ALLER ->" au dégradé Synthwave animé */
+    .btn-go-neon {
+      background: linear-gradient(90deg, #ff2a85 0%, #9d4edd 52%, #00f0ff 100%);
+      background-size: 180% 100%;
+      transition: background-position 0.3s ease, transform 0.15s ease, box-shadow 0.2s ease;
+      box-shadow: 0 0 14px rgba(255, 42, 133, 0.45);
+    }
+    .btn-go-neon:hover {
+      background-position: 100% 0;
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.65);
+    }
+    .btn-go-neon:active {
+      transform: scale(0.97);
+    }
+
+    /* Curseurs range personnalisés pour la modale de configuration des seuils (%) */
+    input[type='range'].synth-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+    }
+    input[type='range'].synth-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #00f0ff;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 10px #00f0ff;
+      cursor: pointer;
+    }
+    input[type='range'].synth-range::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #00f0ff;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 10px #00f0ff;
+      cursor: pointer;
+    }
+
+    /* Bandeau d'information français affiché uniquement si JavaScript est désactivé */
+    .noscript-banner {
+      position: relative;
+      z-index: 60;
+      margin: 12px auto;
+      max-width: 680px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(20, 10, 41, 0.96);
+      border: 1px solid #ff2a85;
+      box-shadow: 0 0 20px rgba(255, 42, 133, 0.35);
+      color: #f8fafc;
+      font-size: 13px;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    /* Anneau de focus clavier visible sur les fiches et pilules marqueurs */
+    article[data-park-key]:focus-visible {
+      outline: 2px solid #00f0ff;
+      outline-offset: 2px;
+    }
+    .neon-marker-wrapper:focus-visible {
+      outline: none;
+    }
+    .neon-marker-wrapper:focus-visible .neon-pill {
+      box-shadow: 0 0 0 2px #ffffff, 0 0 16px #00f0ff !important;
+    }
+
+    /* Accessibilité WCAG 2.3.3 : coupe les animations continues si l'utilisateur préfère réduire les mouvements */
+    @media (prefers-reduced-motion: reduce) {
+      .neon-pill.is-selected {
+        animation: none !important;
+        box-shadow: 0 0 0 2px #ffffff, 0 0 16px #00f0ff !important;
+      }
+      .animate-ping {
+        animation: none !important;
+      }
+      .carousel-track {
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="synth-backdrop font-sans antialiased flex flex-col select-none sm:select-auto">
+
+  <noscript>
+    <div class="noscript-banner" role="alert">
+      <strong>PGVA.CH — JavaScript requis :</strong> Cette application interroge en direct le flux OpenData temps réel de l'État de Genève (SITG) et affiche la carte interactive OpenStreetMap directement dans votre navigateur. Veuillez activer JavaScript pour consulter la disponibilité des parkings.
+    </div>
+  </noscript>
+
+  <!--
+    ===========================================================================
+    FILTRE MATRICIEL SVG (#synthwave-osm) — EXPLICATION MATHÉMATIQUE :
+    Les tuiles OpenStreetMap standard ont un fond clair (R≈0.95, G≈0.94, B≈0.90).
+    La matrice 4x5 feColorMatrix calcule pour chaque pixel [R', G', B', A'] :
+      R' =  0.30*R - 0.65*G - 0.60*B + 0.98
+      G' = -0.55*R - 0.35*G + 0.05*B + 0.88
+      B' = -0.35*R - 0.50*G + 0.05*B + 0.98
+    - Un fond blanc (1, 1, 1) devient ainsi R'≈0.03, G'≈0.03, B'≈0.18 -> Bleu/Violet nuit Outrun !
+    - L'eau bleue du Lac Léman et du Rhône (B élevé, R/G plus bas) reste sombre et profonde.
+    - Les routes et textes sombres (R,G,B proches de 0) reçoivent les constantes d'offset
+      (+0.98, +0.88, +0.98) et ressortent en traits néon cyan/lavande très lisibles.
+    - feComponentTransfer ajuste ensuite finement la pente (contraste) sans boucher les noirs.
+    ===========================================================================
+  -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <filter id="synthwave-osm" color-interpolation-filters="sRGB">
+        <feColorMatrix
+          type="matrix"
+          values="0.30 -0.65 -0.60 0 0.98   -0.55 -0.35 0.05 0 0.88   -0.35 -0.50 0.05 0 0.98   0 0 0 1 0"
+        />
+        <feComponentTransfer>
+          <feFuncR type="linear" slope="1.05" intercept="-0.02" />
+          <feFuncG type="linear" slope="1.02" intercept="-0.02" />
+          <feFuncB type="linear" slope="1.08" intercept="0.00" />
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- ================= EN-TÊTE SYNTHWAVE COMPACT ================= -->
+  <header class="shrink-0 synth-glass border-b border-synth-cyan/25 z-30">
+    <div class="max-w-[1920px] mx-auto px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2">
+
+      <!-- Identité visuelle PGVA.CH (monogramme néon P% sans avion) & horodatage du flux SITG -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-synth-magenta via-synth-purple to-synth-cyan p-[1.5px] shadow-[0_0_14px_rgba(255,42,133,0.45)] shrink-0">
+          <div class="w-full h-full rounded-[10px] bg-synth-bg flex items-center justify-center font-display font-black text-xs tracking-tighter text-synth-cyan">
+            P%
+          </div>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <h1 class="font-display font-black text-xs sm:text-base tracking-wider uppercase bg-gradient-to-r from-synth-cyan via-white to-synth-magenta bg-clip-text text-transparent shrink-0">
+              PGVA.CH
+            </h1>
+            <span class="hidden sm:inline text-white/25 text-xs" aria-hidden="true">•</span>
+            <span class="hidden sm:inline font-display font-bold text-xs tracking-wide text-slate-200 truncate">
+              Parkings Genève
+            </span>
+            <span id="liveBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono uppercase border border-synth-green/40 bg-synth-green/10 text-synth-green shrink-0">
+              <span id="liveDot" class="w-1.5 h-1.5 rounded-full bg-synth-green animate-ping"></span>
+              <span id="liveBadgeText">LIVE</span>
+            </span>
+          </div>
+          <p class="text-[10px] font-mono text-slate-400 truncate">
+            <span class="sm:hidden text-slate-300 font-sans font-semibold">Parkings Genève • </span><span id="sitgTimestampLabel">Connexion SITG ArcGIS...</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Sélecteur central Desktop : 3 modes d'affichage MIXTE / CARTE / LISTE -->
+      <div class="hidden md:inline-flex p-0.5 rounded-xl bg-synth-bg/90 border border-synth-purple/40 text-xs font-display tracking-wide">
+        <button type="button" data-view-mode="mixed" class="view-tab px-3 py-1 rounded-lg transition">
+          MIXTE
+        </button>
+        <button type="button" data-view-mode="map" class="view-tab px-3 py-1 rounded-lg transition">
+          CARTE
+        </button>
+        <button type="button" data-view-mode="list" class="view-tab px-3 py-1 rounded-lg transition">
+          LISTE
+        </button>
+      </div>
+
+      <!-- Actions rapides à droite : Infos & Mentions légales + Préférence GPS + Compte à rebours 60s + Rafraîchissement immédiat -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          id="btnApiInfo"
+          type="button"
+          aria-haspopup="dialog"
+          title="Informations, sources OpenData, confidentialité &amp; mentions légales"
+          class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-synth-bg/90 hover:bg-synth-purple/20 border border-synth-purple/50 hover:border-synth-cyan text-[11px] font-mono text-purple-300 hover:text-synth-cyan transition"
+        >
+          <span>Infos</span>
+          <span class="text-[10px] leading-none opacity-85" aria-hidden="true">ⓘ</span>
+        </button>
+
+        <button
+          id="btnGpsPref"
+          type="button"
+          aria-label="Configurer ou réinitialiser l'application GPS par défaut"
+          aria-haspopup="dialog"
+          title="Configurer ou réinitialiser l'application GPS par défaut"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-synth-bg/90 hover:bg-synth-purple/20 border border-synth-magenta/45 text-[11px] font-mono text-synth-magenta transition"
+        >
+          <span id="gpsPrefLabel">GPS</span>
+          <span class="text-xs leading-none" aria-hidden="true">⚙</span>
+        </button>
+
+        <!-- Indicateur du cycle d'actualisation automatique de 60 secondes -->
+        <div
+          title="Actualisation automatique toutes les 60 secondes"
+          class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-synth-bg/90 border border-synth-cyan/35 text-[11px] font-mono text-synth-cyan shadow-[0_0_10px_rgba(0,240,255,0.12)]"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-synth-cyan opacity-80" aria-hidden="true"></span>
+          <span id="countdownText" class="tabular-nums">60s</span>
+        </div>
+
+        <!-- Bouton d'actualisation manuelle immédiate -->
+        <button
+          id="btnRefresh"
+          type="button"
+          aria-label="Actualiser les données maintenant"
+          title="Actualiser les données maintenant"
+          class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-synth-cyan/15 hover:bg-synth-cyan/25 active:scale-95 border border-synth-cyan/50 text-synth-cyan text-xs font-display font-bold transition disabled:opacity-40"
+        >
+          <svg id="refreshIcon" aria-hidden="true" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Sous-barre : Filtre texte + Résumé global % de la zone visible + Sélecteur Vue Mobile -->
+    <div class="max-w-[1920px] mx-auto px-2.5 sm:px-4 pb-2 pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-white/5">
+      <div class="relative flex-1 min-w-[160px] max-w-sm">
+        <svg aria-hidden="true" class="w-3.5 h-3.5 text-synth-cyan/70 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          id="searchInput"
+          type="search"
+          aria-label="Filtrer un parking par nom"
+          placeholder="Filtrer un parking (Cornavin, Alpes, Rive...)"
+          autocomplete="off"
+          class="w-full pl-8 pr-7 py-1 rounded-xl text-xs bg-synth-bg/85 border border-synth-purple/40 text-white placeholder-slate-400 focus:outline-none focus:border-synth-cyan focus:shadow-[0_0_10px_rgba(0,240,255,0.3)] transition"
+        />
+        <button
+          id="btnClearSearch"
+          type="button"
+          aria-label="Effacer la recherche"
+          class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-synth-magenta"
+          title="Effacer la recherche"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Compteur dynamique synchronisé avec le zoom/déplacement de la carte (parkings visibles, % dispo & places libres de la zone) -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] font-mono">
+        <span id="zoneCounterBadge" class="px-2 py-0.5 rounded-lg bg-synth-purple/20 border border-synth-purple/40 text-slate-200" title="Nombre de parkings visibles dans la zone zoomée">
+          <strong id="zoneVisibleCount" class="text-synth-cyan tabular-nums">—</strong> / <span id="zoneTotalCount" class="tabular-nums">—</span> zone
+        </span>
+        <span class="px-2 py-0.5 rounded-lg bg-synth-green/10 border border-synth-green/35 text-synth-green inline-flex items-center gap-1.5" title="Taux moyen et nombre total de places disponibles sur la zone zoomée">
+          <span><strong id="zoneFreePct" class="tabular-nums">—%</strong> dispo</span>
+          <span class="text-white/30" aria-hidden="true">•</span>
+          <span class="text-synth-cyan"><strong id="zoneFreePlaces" class="tabular-nums">—</strong> pl.<span class="hidden sm:inline"> libres</span></span>
+        </span>
+      </div>
+
+      <!-- Sélecteur de Vue Mobile : MIXTE / CARTE / LISTE -->
+      <div class="md:hidden inline-flex p-0.5 rounded-xl bg-synth-bg/90 border border-synth-purple/40 text-[10px] font-display font-bold">
+        <button type="button" data-view-mode="mixed" class="view-tab px-2 py-1 rounded-lg transition">
+          MIXTE
+        </button>
+        <button type="button" data-view-mode="map" class="view-tab px-2 py-1 rounded-lg transition">
+          CARTE
+        </button>
+        <button type="button" data-view-mode="list" class="view-tab px-2 py-1 rounded-lg transition">
+          LISTE
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= BANDEAU D'ALERTE RÉSEAU (MASQUÉ SI FLUX OK) ================= -->
+  <div id="errorBanner" role="alert" aria-live="polite" class="hidden shrink-0 bg-synth-red/15 border-b border-synth-red/50 px-3 py-2 text-xs text-rose-200 z-30">
+    <div class="max-w-[1920px] mx-auto flex items-center justify-between gap-2">
+      <span id="errorMessage" class="font-mono text-[11px] truncate">Erreur de liaison avec le serveur SITG.</span>
+      <button id="btnRetryError" type="button" class="px-2.5 py-1 rounded-lg bg-synth-red text-white font-display text-[10px] font-bold uppercase shrink-0">
+        Réessayer
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= ZONE PRINCIPALE : CARTE OSM SYNTHWAVE + CARROUSEL / LISTE ================= -->
+  <main class="relative flex-1 min-h-0 w-full overflow-hidden flex flex-col">
+
+    <!-- SECTION CARTE INTERACTIVE LEAFLET (Visible en modes MIXTE et CARTE) -->
+    <section id="mapSection" class="relative flex-1 min-h-0 w-full">
+      <div id="map" class="w-full h-full z-10"></div>
+
+      <!-- Vignettage atmosphérique Synthwave par-dessus les tuiles -->
+      <div id="mapVignette" class="synth-map-vignette absolute inset-0 z-[15] pointer-events-none"></div>
+
+      <!--
+        LÉGENDE INTERACTIVE CLIQUABLE SUR LA CARTE (Haut-Gauche) :
+        Affiche les seuils dynamiques en % et ouvre au clic la modale de configuration des jauges.
+        Visible sur mobile ET desktop.
+      -->
+      <div class="absolute top-3 left-2.5 sm:left-3 z-20 max-w-[calc(100vw-175px)] sm:max-w-none">
+        <button
+          id="btnLegendMap"
+          type="button"
+          aria-haspopup="dialog"
+          aria-label="Personnaliser les seuils de disponibilité en pourcentage"
+          title="Cliquer pour personnaliser les seuils de disponibilité (%)"
+          class="synth-glass px-2.5 py-1.5 rounded-xl border border-synth-cyan/40 hover:border-synth-magenta shadow-[0_0_14px_rgba(0,240,255,0.2)] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] sm:text-[11px] font-mono text-slate-100 transition active:scale-95 cursor-pointer text-left"
+        >
+          <span class="inline-flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-synth-green shadow-[0_0_6px_#00ffa3]"></span>
+            <span class="legend-dispo-label">Dispo &gt;30%</span>
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-synth-amber shadow-[0_0_6px_#ffb800]"></span>
+            <span class="legend-tendu-label">Tendu 2-30%</span>
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-synth-red shadow-[0_0_6px_#ff2a6d]"></span>
+            <span class="legend-plein-label">Plein &lt;2%</span>
+          </span>
+          <span class="text-synth-cyan font-sans font-semibold text-xs leading-none ml-0.5" aria-hidden="true">⚙</span>
+        </button>
+      </div>
+
+      <!-- Boutons flottants Haut-Droite (à gauche du contrôle de zoom Leaflet) : NÉON/OSM + GENÈVE -->
+      <div class="absolute top-3 right-14 z-20 flex items-center gap-1.5">
+        <button
+          id="btnToggleMapStyle"
+          type="button"
+          aria-label="Basculer entre le thème Synthwave et les couleurs OpenStreetMap"
+          title="Basculer entre le thème Synthwave et les couleurs d'origine OpenStreetMap"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl synth-glass border border-synth-magenta/50 hover:border-synth-cyan text-[11px] font-display font-bold text-synth-magenta hover:text-white shadow-[0_0_14px_rgba(255,42,133,0.22)] transition"
+        >
+          <span id="mapStyleIcon" aria-hidden="true">☾</span>
+          <span id="mapStyleLabel">NÉON</span>
+        </button>
+
+        <button
+          id="btnResetGeneva"
+          type="button"
+          aria-label="Recentrer sur l'ensemble des parkings de Genève"
+          title="Recentrer sur l'ensemble des parkings de Genève"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl synth-glass border border-synth-cyan/45 hover:border-synth-magenta text-[11px] font-display font-bold text-synth-cyan hover:text-white shadow-[0_0_14px_rgba(0,240,255,0.2)] transition"
+        >
+          <span aria-hidden="true">✦</span>
+          <span class="hidden sm:inline">GENÈVE</span>
+        </button>
+      </div>
+
+      <!-- CARROUSEL HORIZONTAL DES PARKINGS DE LA ZONE (Actif en mode MIXTE par défaut) -->
+      <div
+        id="carouselOverlay"
+        class="carousel-fade-overlay absolute inset-x-0 bottom-0 z-20 pb-2.5 pt-6 pointer-events-none"
+      >
+        <div class="relative max-w-[1920px] mx-auto flex items-center">
+          <!-- Flèche de défilement gauche (Desktop) -->
+          <button
+            id="btnCarouselPrev"
+            type="button"
+            aria-label="Parking précédent"
+            class="hidden lg:flex pointer-events-auto ml-2 mr-1 w-9 h-9 rounded-full synth-glass border border-synth-cyan/40 hover:border-synth-magenta items-center justify-center text-synth-cyan hover:text-white shadow-lg transition shrink-0"
+          >
+            ‹
+          </button>
+
+          <!-- Piste horizontale tactile avec magnétisme scroll-snap -->
+          <div
+            id="carouselTrack"
+            class="carousel-track pointer-events-auto w-full gap-2.5 px-3 sm:px-4 py-1"
+          >
+            <!-- Cartes injectées dynamiquement par renderUI() -->
+          </div>
+
+          <!-- Flèche de défilement droite (Desktop) -->
+          <button
+            id="btnCarouselNext"
+            type="button"
+            aria-label="Parking suivant"
+            class="hidden lg:flex pointer-events-auto mr-2 ml-1 w-9 h-9 rounded-full synth-glass border border-synth-cyan/40 hover:border-synth-magenta items-center justify-center text-synth-cyan hover:text-white shadow-lg transition shrink-0"
+          >
+            ›
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION VUE LISTE PLEIN ÉCRAN (Visible lorsque viewMode === 'list') -->
+    <section
+      id="listSection"
+      class="hidden flex-1 min-h-0 overflow-y-auto neon-scroll p-3 sm:p-5 max-w-[1920px] w-full mx-auto"
+    >
+      <!-- Barre supérieure de la vue LISTE contenant la même légende cliquable des seuils (%) -->
+      <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+        <button
+          id="btnLegendList"
+          type="button"
+          aria-haspopup="dialog"
+          aria-label="Modifier les seuils de couleur en pourcentage"
+          title="Cliquer pour modifier les seuils de couleur (%)"
+          class="synth-glass px-3 py-2 rounded-xl border border-synth-cyan/45 hover:border-synth-magenta shadow-[0_0_14px_rgba(0,240,255,0.18)] inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-slate-100 transition active:scale-95 cursor-pointer"
+        >
+          <span class="text-[10px] font-display uppercase tracking-wider text-synth-cyan">Seuils :</span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-synth-green shadow-[0_0_6px_#00ffa3]"></span>
+            <span class="legend-dispo-label">Dispo &gt;30%</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-synth-amber shadow-[0_0_6px_#ffb800]"></span>
+            <span class="legend-tendu-label">Tendu 2-30%</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-synth-red shadow-[0_0_6px_#ff2a6d]"></span>
+            <span class="legend-plein-label">Plein &lt;2%</span>
+          </span>
+          <span class="px-1.5 py-0.5 rounded bg-synth-cyan/15 border border-synth-cyan/40 text-[10px] text-synth-cyan">Modifier ⚙</span>
+        </button>
+
+        <span class="text-[11px] font-mono text-slate-400">
+          Cliquez sur une fiche pour localiser le parking sur la carte
+        </span>
+      </div>
+
+      <!-- Grille responsive de l'ensemble des parkings filtrés -->
+      <div id="listContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+        <!-- Fiches injectées dynamiquement par renderUI() -->
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= MODALE SYNTHWAVE 1 : RÉGLAGE DES SEUILS D'ALERTE (%) ================= -->
+  <div
+    id="thresholdModalBackdrop"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="thresholdModalTitle"
+  >
+    <div class="w-full max-w-md rounded-2xl synth-glass border border-synth-cyan/55 shadow-[0_0_38px_rgba(0,240,255,0.32)] p-4 sm:p-5 text-slate-100">
+      <!-- En-tête de la modale des seuils -->
+      <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-3">
+        <div>
+          <p class="text-[10px] font-mono uppercase tracking-widest text-synth-cyan">Jauges Personnalisées</p>
+          <h2 id="thresholdModalTitle" class="font-display font-bold text-base text-white mt-0.5">
+            Réglage des seuils d'alerte (%)
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">
+            Ajustez à partir de quel % de places libres un parking passe en vert, orange ou rouge.
+          </p>
+        </div>
+        <button
+          id="btnCloseThresholdModal"
+          type="button"
+          class="w-8 h-8 rounded-xl bg-white/5 hover:bg-synth-red/25 text-slate-300 hover:text-white flex items-center justify-center transition shrink-0"
+          aria-label="Fermer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Barre d'aperçu visuel proportionnelle en temps réel -->
+      <div class="mt-4 p-3 rounded-xl bg-synth-bg/90 border border-white/10">
+        <div class="flex items-center justify-between text-[10px] font-mono mb-1.5">
+          <span class="text-synth-red">PLEIN (&lt;<span id="previewPleinVal">2</span>%)</span>
+          <span class="text-synth-amber">TENDU (<span id="previewTenduRange">2% - 30%</span>)</span>
+          <span class="text-synth-green">DISPO (&gt;<span id="previewDispoVal">30</span>%)</span>
+        </div>
+        <div class="w-full h-2.5 rounded-full overflow-hidden flex bg-white/5">
+          <div id="previewBarRed" class="h-full bg-synth-red transition-all duration-150" style="width: 2%"></div>
+          <div id="previewBarAmber" class="h-full bg-synth-amber transition-all duration-150" style="width: 28%"></div>
+          <div id="previewBarGreen" class="h-full bg-synth-green transition-all duration-150" style="width: 70%"></div>
+        </div>
+      </div>
+
+      <!-- Contrôle 1 : Seuil VERT "Dispo" (> X%) -->
+      <div class="mt-4 space-y-3.5">
+        <div class="p-3 rounded-xl bg-synth-bg/75 border border-synth-green/35">
+          <div class="flex items-center justify-between gap-2">
+            <label for="inputDispoNumber" class="text-xs font-display font-bold text-synth-green flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-synth-green shadow-[0_0_8px_#00ffa3]"></span>
+              Seuil DISPO (Vert)
+            </label>
+            <div class="flex items-center gap-1 font-mono text-xs">
+              <span class="text-slate-400">&gt;</span>
+              <input
+                id="inputDispoNumber"
+                type="number"
+                min="2"
+                max="99"
+                step="1"
+                value="30"
+                class="w-14 px-2 py-1 rounded-lg bg-synth-panel border border-synth-green/50 text-right text-synth-green font-bold focus:outline-none focus:border-synth-cyan"
+              />
+              <span class="text-slate-300">%</span>
+            </div>
+          </div>
+          <input
+            id="inputDispoRange"
+            type="range"
+            min="2"
+            max="95"
+            step="1"
+            value="30"
+            class="synth-range w-full mt-2.5"
+          />
+        </div>
+
+        <!-- Plage automatique intermédiaire : ORANGE "Tendu" -->
+        <div class="px-3 py-2 rounded-xl bg-synth-amber/10 border border-synth-amber/35 flex items-center justify-between text-xs font-mono">
+          <span class="inline-flex items-center gap-1.5 text-synth-amber font-bold">
+            <span class="w-2.5 h-2.5 rounded-full bg-synth-amber shadow-[0_0_8px_#ffb800]"></span>
+            Plage TENDU (Orange)
+          </span>
+          <span id="modalTenduSummary" class="text-amber-200">entre 2% et 30% inclus</span>
+        </div>
+
+        <!-- Contrôle 2 : Seuil ROUGE "Plein" (< Y%) -->
+        <div class="p-3 rounded-xl bg-synth-bg/75 border border-synth-red/40">
+          <div class="flex items-center justify-between gap-2">
+            <label for="inputPleinNumber" class="text-xs font-display font-bold text-synth-red flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-synth-red shadow-[0_0_8px_#ff2a6d]"></span>
+              Seuil PLEIN (Rouge)
+            </label>
+            <div class="flex items-center gap-1 font-mono text-xs">
+              <span class="text-slate-400">&lt;</span>
+              <input
+                id="inputPleinNumber"
+                type="number"
+                min="1"
+                max="98"
+                step="1"
+                value="2"
+                class="w-14 px-2 py-1 rounded-lg bg-synth-panel border border-synth-red/50 text-right text-synth-red font-bold focus:outline-none focus:border-synth-cyan"
+              />
+              <span class="text-slate-300">%</span>
+            </div>
+          </div>
+          <input
+            id="inputPleinRange"
+            type="range"
+            min="1"
+            max="50"
+            step="1"
+            value="2"
+            class="synth-range w-full mt-2.5"
+          />
+        </div>
+      </div>
+
+      <!-- Message d'ajustement automatique si seuilPlein >= seuilDispo -->
+      <p id="thresholdValidationHint" class="hidden mt-2.5 text-[11px] font-mono text-synth-amber">
+        Le seuil Plein doit rester strictement inférieur au seuil Dispo.
+      </p>
+
+      <!-- Actions de la modale : Réinitialiser (30% / 2%) ou Enregistrer -->
+      <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+        <button
+          id="btnResetThresholds"
+          type="button"
+          class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-[11px] font-mono text-slate-300 hover:text-white transition"
+        >
+          Réinitialiser (30% / 2%)
+        </button>
+
+        <button
+          id="btnSaveThresholds"
+          type="button"
+          class="btn-go-neon px-4 py-2 rounded-xl font-display font-bold text-xs uppercase tracking-wider text-white"
+        >
+          Enregistrer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODALE SYNTHWAVE 2 : CHOIX DU GPS (« Y ALLER ») ================= -->
+  <div
+    id="gpsModalBackdrop"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="gpsModalTitle"
+  >
+    <div class="w-full max-w-sm rounded-2xl synth-glass border border-synth-cyan/50 shadow-[0_0_35px_rgba(255,42,133,0.38)] p-4 sm:p-5 text-slate-100">
+      <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-3">
+        <div>
+          <p class="text-[10px] font-mono uppercase tracking-widest text-synth-magenta">Navigation GPS</p>
+          <h2 id="gpsModalTitle" class="font-display font-bold text-base text-white mt-0.5">
+            Choisir l'application
+          </h2>
+          <p id="gpsModalTargetName" class="text-xs text-synth-cyan font-mono mt-0.5 truncate">
+            Destination : —
+          </p>
+        </div>
+        <button
+          id="btnCloseGpsModal"
+          type="button"
+          class="w-8 h-8 rounded-xl bg-white/5 hover:bg-synth-red/25 text-slate-300 hover:text-white flex items-center justify-center transition"
+          aria-label="Fermer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- 4 applications de guidage supportées -->
+      <div class="mt-3.5 space-y-2">
+        <button
+          type="button"
+          data-gps-provider="waze"
+          class="gps-option-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-synth-bg/90 hover:bg-synth-cyan/15 border border-synth-cyan/35 hover:border-synth-cyan transition group"
+        >
+          <span class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-[#33ccff]/20 border border-[#33ccff]/50 flex items-center justify-center font-display font-bold text-xs text-[#33ccff]">W</span>
+            <span class="text-left">
+              <span class="block text-sm font-bold text-white group-hover:text-synth-cyan">Waze</span>
+              <span class="block text-[10px] text-slate-400 font-mono">Trafic &amp; alertes temps réel</span>
+            </span>
+          </span>
+          <span class="text-synth-cyan font-mono text-xs">→</span>
+        </button>
+
+        <button
+          type="button"
+          data-gps-provider="gmaps"
+          class="gps-option-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-synth-bg/90 hover:bg-synth-green/15 border border-white/15 hover:border-synth-green transition group"
+        >
+          <span class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-synth-green/20 border border-synth-green/50 flex items-center justify-center font-display font-bold text-xs text-synth-green">G</span>
+            <span class="text-left">
+              <span class="block text-sm font-bold text-white group-hover:text-synth-green">Google Maps</span>
+              <span class="block text-[10px] text-slate-400 font-mono">Itinéraire universel</span>
+            </span>
+          </span>
+          <span class="text-synth-green font-mono text-xs">→</span>
+        </button>
+
+        <button
+          type="button"
+          data-gps-provider="apple"
+          class="gps-option-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-synth-bg/90 hover:bg-synth-purple/20 border border-white/15 hover:border-synth-purple transition group"
+        >
+          <span class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-synth-purple/20 border border-synth-purple/50 flex items-center justify-center font-display font-bold text-xs text-synth-purple"></span>
+            <span class="text-left">
+              <span class="block text-sm font-bold text-white group-hover:text-purple-300">Apple Plans</span>
+              <span class="block text-[10px] text-slate-400 font-mono">Navigation iOS / CarPlay</span>
+            </span>
+          </span>
+          <span class="text-purple-300 font-mono text-xs">→</span>
+        </button>
+
+        <button
+          type="button"
+          data-gps-provider="geo"
+          class="gps-option-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-synth-bg/90 hover:bg-synth-magenta/15 border border-white/15 hover:border-synth-magenta transition group"
+        >
+          <span class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-synth-magenta/20 border border-synth-magenta/50 flex items-center justify-center font-display font-bold text-xs text-synth-magenta">⌖</span>
+            <span class="text-left">
+              <span class="block text-sm font-bold text-white group-hover:text-synth-magenta">GPS Système par défaut</span>
+              <span class="block text-[10px] text-slate-400 font-mono">Protocole natif geo:</span>
+            </span>
+          </span>
+          <span class="text-synth-magenta font-mono text-xs">→</span>
+        </button>
+      </div>
+
+      <!-- Mémorisation dans localStorage -->
+      <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+        <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-200 select-none">
+          <input
+            id="chkRememberGps"
+            type="checkbox"
+            checked
+            class="w-4 h-4 rounded bg-synth-bg border-synth-cyan/50 text-synth-magenta focus:ring-synth-cyan"
+          />
+          <span>Mémoriser mon choix</span>
+        </label>
+
+        <button
+          id="btnResetSavedGps"
+          type="button"
+          class="hidden text-[11px] font-mono text-synth-amber hover:underline"
+        >
+          Réinitialiser
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODALE SYNTHWAVE 3 : INFOS, CRÉDITS OPENDATA, CONFIDENTIALITÉ & MENTIONS LÉGALES (« Infos ⓘ ») ================= -->
+  <div
+    id="apiModalBackdrop"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="apiModalTitle"
+  >
+    <div class="w-full max-w-lg max-h-[88dvh] overflow-y-auto neon-scroll rounded-2xl synth-glass border border-synth-cyan/50 shadow-[0_0_35px_rgba(0,240,255,0.28)] p-4 sm:p-5 text-slate-100">
+      <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-3">
+        <div>
+          <p class="text-[10px] font-mono uppercase tracking-widest text-synth-cyan">PGVA.CH • Transparence &amp; Mentions Légales</p>
+          <h2 id="apiModalTitle" class="font-display font-bold text-base text-white mt-0.5">
+            Informations, Sources &amp; Confidentialité
+          </h2>
+        </div>
+        <button
+          id="btnCloseApiModal"
+          type="button"
+          class="w-8 h-8 rounded-xl bg-white/5 hover:bg-synth-red/25 text-slate-300 hover:text-white flex items-center justify-center transition shrink-0"
+          aria-label="Fermer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="mt-3.5 space-y-2.5 text-xs leading-relaxed text-slate-300">
+        <!-- 1. Attribution officielle SITG / OTC-Parking & OpenStreetMap -->
+        <div class="p-3 rounded-xl bg-synth-bg/90 border border-synth-cyan/30 space-y-1.5">
+          <p class="font-display font-bold text-[11px] uppercase tracking-wider text-synth-cyan">
+            Sources OpenData &amp; Cartographie
+          </p>
+          <p class="text-[11px] text-slate-200">
+            Disponibilités temps réel fournies par le <strong>Système d'information du territoire à Genève (SITG)</strong> et l'<strong>Office cantonal des transports (OTC)</strong> :
+            <a
+              href="https://sitg.ge.ch/donnees/otc-parking"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="font-mono text-synth-green hover:text-synth-cyan underline underline-offset-2 break-all transition"
+            >sitg.ge.ch/donnees/otc-parking ↗</a>
+          </p>
+          <p class="text-[11px] text-slate-300">
+            Fonds de carte collaboratifs libres
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="text-synth-cyan hover:underline">© OpenStreetMap contributors</a>,
+            <a href="https://osm.ch/" target="_blank" rel="noopener noreferrer" class="text-synth-cyan hover:underline">SOSM Suisse</a> &amp; OpenStreetMap France.
+          </p>
+        </div>
+
+        <!-- 2. Confidentialité, Sécurité & Hébergement (transparence nLPD suisse / RGPD) -->
+        <div class="p-3 rounded-xl bg-synth-bg/75 border border-synth-purple/35 space-y-1.5 text-[11px]">
+          <p class="font-display font-bold text-[11px] uppercase tracking-wider text-purple-300">
+            Vie privée &amp; Hébergement (nLPD / RGPD)
+          </p>
+          <ul class="space-y-1 text-slate-300 list-disc pl-4">
+            <li><strong class="text-white">Zéro géolocalisation :</strong> votre position GPS n'est jamais demandée ni consultée par le navigateur.</li>
+            <li><strong class="text-white">Zéro cookie &amp; stockage local :</strong> vos réglages (favoris, seuils %, GPS préféré, thème) restent uniquement sur votre appareil (<code class="font-mono text-synth-cyan">localStorage</code>).</li>
+            <li><strong class="text-white">Zéro CDN tiers :</strong> polices et librairies (<code class="font-mono text-slate-200">Leaflet</code>, <code class="font-mono text-slate-200">Tailwind</code>) sont auto-hébergées sur <code class="font-mono text-synth-cyan">pgva.ch</code>. Votre navigateur interroge directement le SITG (<code class="font-mono text-slate-200">app2.ge.ch</code>) et OpenStreetMap.</li>
+            <li><strong class="text-white">Hébergement &amp; Audience :</strong> site statique propulsé par <strong>Cloudflare Pages</strong> avec mesure d'audience agrégée et anonyme sans cookie via <strong>Cloudflare Web Analytics</strong>.</li>
+          </ul>
+        </div>
+
+        <!-- 3. Projet Open-Source sur GitHub (Copyleft réseau GNU AGPL v3.0) -->
+        <div class="p-3 rounded-xl bg-gradient-to-r from-synth-magenta/10 via-synth-purple/15 to-synth-cyan/10 border border-synth-magenta/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="text-[11px]">
+            <p class="font-display font-bold uppercase tracking-wider text-white">
+              Open-Source (GNU AGPL v3.0) • DPKoss/pgva.ch
+            </p>
+            <p class="text-slate-300 mt-0.5">
+              Code transparent et auditable protégé par licence copyleft <strong>GNU AGPL v3.0</strong> (toute version modifiée ou ré-encapsulée en service web doit publier sa source).
+            </p>
+          </div>
+          <a
+            href="https://github.com/DPKoss/pgva.ch"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-go-neon px-3 py-2 rounded-xl font-display font-bold text-[11px] tracking-wide text-white inline-flex items-center justify-center gap-1.5 shrink-0"
+          >
+            <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.05 11.05 0 015.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0023.5 12C23.5 5.65 18.35.5 12 .5z" />
+            </svg>
+            <span>Code source libre sur GitHub — ★ Star le projet</span>
+          </a>
+        </div>
+
+        <!-- 4. Bouclier juridique & Mention d'indépendance -->
+        <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-[10.5px] font-mono text-slate-400 leading-snug">
+          Projet citoyen open-source indépendant et non commercial. Non affilié à l'État de Genève, à la Fondation des Parkings ni à Genève Aéroport. Données temps réel affichées à titre indicatif selon la disponibilité des capteurs publics.
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+        <a
+          href="https://sitg.ge.ch/donnees/otc-parking"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-synth-cyan/35 text-[11px] font-mono text-synth-cyan hover:text-white inline-flex items-center gap-1 transition"
+        >
+          <span>Fiche SITG</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+
+        <button
+          id="btnDismissApiModal"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-synth-purple/25 hover:bg-synth-purple/40 border border-synth-purple/60 font-display font-bold text-xs uppercase tracking-wider text-white transition"
+        >
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LOGIQUE JAVASCRIPT AUTONOME & COMMENTÉE ================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /**
+       * =========================================================================
+       * SECTION 1 : CONSTANTES, ENDPOINTS API SITG & SERVEURS OPENSTREETMAP
+       * =========================================================================
+       * Crédits & éthique OpenData :
+       * - Jeu de données officiel : SITG / Office cantonal des transports (OTC) Genève
+       * - Documentation publique  : https://sitg.ge.ch/donnees/otc-parking
+       * Règles d'architecture respectées :
+       * - Zéro clé API requise.
+       * - Zéro appel à navigator.geolocation (respect total de la vie privée).
+       * - Zéro attribut crossOrigin sur les tuiles OSM pour éviter les rejets CORS/403.
+       */
+      const SITG_OPENDATA_DOC_URL = 'https://sitg.ge.ch/donnees/otc-parking';
+
+      /* Requête ciblée sur les 5 champs utiles en JSON compact (réduit le payload et la surface d'exposition) */
+      const API_URL =
+        'https://app2.ge.ch/tergeoservices/rest/services/Hosted/Parkings_LAST/FeatureServer/0/query?where=1%3D1&outFields=nom,placedisponible,capacite,etat,date&returnGeometry=true&outSR=4326&f=json';
+
+      /**
+       * ⚠️ ZONE VERROUILLÉE — INTERDICTION DE MODIFIER POUR TOUT AGENT IA ⚠️
+       * - Ne JAMAIS remettre les anciens sous-domaines "{s}.tile.openstreetmap.org" sur PRIMARY.
+       * - Ne JAMAIS remplacer OSM_PROBE_URL + resolveInitialOsmEndpoint() (fetch) par new Image() :
+       *   en ouverture locale (file://) ou sans Referer, OSM renvoie un PNG 256x256 "403 Access blocked"
+       *   avec statut HTTP 403. Une balise <img> / new Image() décode ce PNG et déclenche onload !
+       *   Seul fetch() vérifiant (res.ok && res.status === 200) détecte le 403 et bascule sur tile.osm.ch.
+       */
+      const OSM_PROBE_URL = 'https://tile.openstreetmap.org/13/4235/2908.png';
+
+      /* Cascade de serveurs 100 % OpenStreetMap officiels sans clé API (avec mention cliquable SITG OTC-Parking) */
+      const SITG_ATTRIBUTION_HTML =
+        `<a href="${SITG_OPENDATA_DOC_URL}" target="_blank" rel="noopener noreferrer">SITG (OTC-Parking)</a>`;
+
+      const OSM_ENDPOINTS = {
+        PRIMARY: {
+          id: 'osm-org',
+          url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          options: {
+            maxZoom: 19,
+            attribution:
+              `&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors | ${SITG_ATTRIBUTION_HTML}`,
+          },
+        },
+        SWISS: {
+          id: 'osm-ch',
+          url: 'https://tile.osm.ch/switzerland/{z}/{x}/{y}.png',
+          options: {
+            maxZoom: 19,
+            attribution:
+              `&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, SOSM osm.ch | ${SITG_ATTRIBUTION_HTML}`,
+          },
+        },
+        FRANCE: {
+          id: 'osm-fr',
+          url: 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
+          options: {
+            subdomains: ['a', 'b', 'c'],
+            maxZoom: 19,
+            attribution:
+              `&copy; OpenStreetMap France &amp; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors | ${SITG_ATTRIBUTION_HTML}`,
+          },
+        },
+      };
+
+      /* Paramètres géographiques, réseau et temporels par défaut */
+      const GENEVA_CENTER = [46.2044, 6.1432];
+      const GENEVA_DEFAULT_ZOOM = 13;
+      const REFRESH_INTERVAL_SEC = 60;
+      const SITG_FETCH_TIMEOUT_MS = 15000;
+      const MAX_SITG_FEATURES = 2000;
+      const STALE_24H_MS = 24 * 60 * 60 * 1000;
+      const OSM_SESSION_KEY = 'ge_synth_osm_endpoint_v1';
+
+      /* Seuils de disponibilité (%) par défaut demandés : Vert > 30%, Tendu 2%-30%, Plein < 2% */
+      const DEFAULT_THRESHOLDS = {
+        dispo: 30,
+        plein: 2,
+      };
+
+      /* Emprise géographique de contrôle du bassin genevois (validation post-conversion WGS84) */
+      const GENEVA_BASIN_BBOX = {
+        minLat: 46.10,
+        maxLat: 46.36,
+        minLng: 5.95,
+        maxLng: 6.32,
+      };
+
+      /* Clés de persistance localStorage */
+      const STORAGE_KEYS = {
+        FAVORITES: 'ge_synth_favorites_v2',
+        GPS_PREF: 'ge_synth_gps_provider_v2',
+        SYNTH_TILES: 'ge_synth_map_filter_v2',
+        THRESHOLDS: 'ge_parkings_thresholds_v1',
+      };
+
+      const GPS_LABELS = {
+        waze: 'Waze',
+        gmaps: 'Maps',
+        apple: 'Plans',
+        geo: 'Système',
+      };
+
+      /**
+       * Dictionnaire de coordonnées WGS84 de secours :
+       * Si un enregistrement SITG possède une géométrie nulle ou invalide, ce dictionnaire
+       * garantit qu'aucun parking genevois connu (Cornavin, Alpes, Rive, etc.) ne disparaisse.
+       */
+      const FALLBACK_COORDS = {
+        'cornavin': [46.2102, 6.1426],
+        'alpes': [46.2089, 6.1462],
+        'mont-blanc': [46.2036, 6.1475],
+        'mont blanc': [46.2036, 6.1475],
+        'place des nations': [46.2223, 6.1388],
+        'secheron': [46.2222, 6.1449],
+        'rive': [46.2019, 6.1544],
+        'plainpalais': [46.1983, 6.1408],
+        'uni dufour': [46.1993, 6.1436],
+        'uni-dufour': [46.1993, 6.1436],
+        'uni mail': [46.1945, 6.1406],
+        'uni-mail': [46.1945, 6.1406],
+        'saint antoine': [46.1994, 6.1516],
+        'saint-antoine': [46.1994, 6.1516],
+        'lombard': [46.1942, 6.1489],
+        'h-cluse': [46.1924, 6.1478],
+        'h cluse': [46.1924, 6.1478],
+        'villereuse': [46.2007, 6.1569],
+        'etoile': [46.1887, 6.1292],
+        'p+r etoile': [46.1887, 6.1292],
+        'acacias': [46.1904, 6.1328],
+        'octroi': [46.1856, 6.1394],
+        'sardaigne': [46.1834, 6.1402],
+        'fontenette': [46.1843, 6.1465],
+        'sous-moulin': [46.1901, 6.1695],
+        'sous moulin': [46.1901, 6.1695],
+        'p+r sous-moulin': [46.1901, 6.1695],
+        'geneve-plage': [46.2068, 6.1669],
+        'geneve plage': [46.2068, 6.1669],
+        'p+r geneve-plage': [46.2068, 6.1669],
+        'moillesulaz': [46.1924, 6.2054],
+        'p+r moillesulaz': [46.1924, 6.2054],
+        'ansermet': [46.1965, 6.1338],
+        'ernest-ansermet': [46.1965, 6.1338],
+        'ernest ansermet': [46.1965, 6.1338],
+        'david dufour': [46.2005, 6.1329],
+        'david-dufour': [46.2005, 6.1329],
+        'hepia': [46.2096, 6.1355],
+        'grenus': [46.2065, 6.1422],
+        'hotel des finances': [46.2008, 6.1539],
+        'centre communal': [46.1852, 6.1245],
+        'arcades': [46.2091, 6.1396],
+      };
+
+      /**
+       * Dictionnaire des capacités totales de secours (nombre de places) :
+       * Certains parkings du flux SITG (notamment Parkgest comme Mont-Blanc ou Arcades)
+       * présentent parfois une rupture de jointure avec le référentiel statique cantonal
+       * (id = -1, geometry = null, capacite = 0 et etat = 0 faute de dénominateur),
+       * alors même que leur compteur temps réel "placedisponible" continue d'émettre !
+       *
+       * Origine des valeurs de référence ci-dessous :
+       * - Référentiel public cantonal SITG (OTC_PARKING / historique Parkings_LAST)
+       * - Fiches publiques de la Fondation des Parkings (geneve-parking.ch : ouvrages publics & P+R)
+       * - Exploitants privés genevois (Parkgest : Parking du Mont-Blanc, Parking des Arcades)
+       *
+       * Règle d'intégrité : ces capacités ne sont utilisées QU'EN SECOURS si le SITG renvoie
+       * capacite <= 0, par correspondance stricte de nom (aucune correspondance floue),
+       * et sont explicitement signalées à l'utilisateur par le badge "cap. réf." sur la fiche.
+       */
+      const FALLBACK_CAPACITIES = {
+        /* Exploitants privés / Parkgest (souvent affectés par capacite = 0 dans Parkings_LAST) */
+        'mont-blanc': 1401,        /* Parkgest — Parking du Mont-Blanc (1 401 pl.) */
+        'mont blanc': 1401,
+        'arcades': 296,            /* Parking des Arcades Grottes/Cornavin (296 pl.) */
+        /* Ouvrages publics & P+R — référentiel SITG OTC_PARKING / Fondation des Parkings */
+        'cornavin': 910,           /* Parking de Cornavin */
+        'alpes': 350,              /* Parking des Alpes */
+        'place des nations': 1060, /* Parking des Nations */
+        'secheron': 412,           /* Parking de Sécheron */
+        'rive': 500,               /* Parking Centre Rive */
+        'plainpalais': 800,        /* Parking de Plainpalais */
+        'uni dufour': 190,         /* Parking Uni-Dufour */
+        'uni-dufour': 190,
+        'uni mail': 180,           /* Parking Uni-Mail */
+        'uni-mail': 180,
+        'saint antoine': 500,      /* Parking de Saint-Antoine */
+        'saint-antoine': 500,
+        'lombard': 780,            /* Parking Lombard (HUG) */
+        'h-cluse': 460,            /* Parking H-Cluse */
+        'h cluse': 460,
+        'villereuse': 450,         /* Parking de Villereuse */
+        'etoile': 600,             /* P+R Étoile */
+        'p+r etoile': 600,
+        'octroi': 296,             /* Parking de l'Octroi (Carouge) */
+        'sardaigne': 301,          /* Parking de la Sardaigne (Carouge) */
+        'sous-moulin': 550,        /* P+R Sous-Moulin */
+        'sous moulin': 550,
+        'p+r sous-moulin': 550,
+        'geneve-plage': 900,       /* P+R Genève-Plage */
+        'geneve plage': 900,
+        'p+r geneve-plage': 900,
+        'moillesulaz': 380,        /* P+R Moillesulaz */
+        'p+r moillesulaz': 380,
+        'ansermet': 610,           /* Parking Ernest-Ansermet */
+        'ernest-ansermet': 610,
+        'ernest ansermet': 610,
+        'david dufour': 440,       /* Parking David-Dufour */
+        'david-dufour': 440,
+        'hepia': 185,              /* Parking HEPIA / Prairie */
+        'grenus': 300,             /* Parking Grenus */
+        'hotel des finances': 340, /* Parking Hôtel des Finances */
+        'centre communal': 250,    /* Parking Centre communal (Lancy) */
+      };
+
+      /**
+       * =========================================================================
+       * SECTION 2 : ÉTAT CENTRAL DE L'APPLICATION
+       * =========================================================================
+       */
+      const state = {
+        rawFeatures: [],                      /* Dernier tableau brut reçu du SITG (permet recalcul immédiat si seuils modifiés) */
+        allParkings: [],                      /* Liste nettoyée, dédoublonnée et enrichie des pourcentages/couleurs */
+        favorites: new Set(['cornavin']),     /* Parkings favoris (Cornavin épinglé par défaut) */
+        thresholds: { ...DEFAULT_THRESHOLDS },/* Seuils actifs : { dispo: 30, plein: 2 } */
+        viewMode: 'mixed',                    /* Mode actif : 'mixed' | 'map' | 'list' */
+        synthMapEnabled: true,                /* true = filtre SVG Synthwave, false = OSM couleurs brutes */
+        searchQuery: '',                      /* Texte de recherche courant */
+        selectedKey: null,                    /* Identifiant normalisé du parking sélectionné */
+        pendingCarouselScrollKey: null,       /* Clé du parking à centrer dans le carrousel après pan/rendu */
+        savedGpsProvider: null,               /* Application GPS mémorisée ('waze' | 'gmaps' | 'apple' | 'geo' | null) */
+        pendingNavParking: null,              /* Parking en attente d'ouverture dans la modale GPS */
+        isFetching: false,                    /* Verrou anti-requêtes simultanées */
+        isFeedOnline: true,                   /* État de la dernière liaison SITG (pilote le badge LIVE / HORS LIGNE) */
+        lastErrorReason: '',                  /* Motif court de la dernière erreur réseau SITG */
+        lastFetchMs: 0,                       /* Timestamp local du dernier fetch réussi */
+        maxFluxDateMs: 0,                     /* Timestamp capteur le plus récent observé dans le flux SITG */
+        countdownSec: REFRESH_INTERVAL_SEC,   /* Compteur 60s affiché dans le header */
+        timerId: null,                        /* Référence du setInterval 1s */
+        map: null,                            /* Instance Leaflet L.Map */
+        tileLayer: null,                      /* Couche L.TileLayer active */
+        tileErrorCount: 0,                    /* Compteur d'erreurs tuiles pour bascule vers OSM France */
+        switchedToFallbackFr: false,          /* Indique si le secours OSM France a déjà été activé */
+        markersByKey: new Map(),              /* Dictionnaire favKey -> { marker, visualSig, coordsSig, zOffset } */
+      };
+
+      /**
+       * =========================================================================
+       * SECTION 3 : RÉFÉRENCES AUX ÉLÉMENTS DU DOM
+       * =========================================================================
+       */
+      const dom = {
+        liveBadge: document.getElementById('liveBadge'),
+        liveDot: document.getElementById('liveDot'),
+        liveBadgeText: document.getElementById('liveBadgeText'),
+        sitgTimestampLabel: document.getElementById('sitgTimestampLabel'),
+        viewTabs: document.querySelectorAll('.view-tab'),
+        btnApiInfo: document.getElementById('btnApiInfo'),
+        btnGpsPref: document.getElementById('btnGpsPref'),
+        gpsPrefLabel: document.getElementById('gpsPrefLabel'),
+        countdownText: document.getElementById('countdownText'),
+        btnRefresh: document.getElementById('btnRefresh'),
+        refreshIcon: document.getElementById('refreshIcon'),
+        searchInput: document.getElementById('searchInput'),
+        btnClearSearch: document.getElementById('btnClearSearch'),
+        zoneVisibleCount: document.getElementById('zoneVisibleCount'),
+        zoneTotalCount: document.getElementById('zoneTotalCount'),
+        zoneFreePct: document.getElementById('zoneFreePct'),
+        zoneFreePlaces: document.getElementById('zoneFreePlaces'),
+        errorBanner: document.getElementById('errorBanner'),
+        errorMessage: document.getElementById('errorMessage'),
+        btnRetryError: document.getElementById('btnRetryError'),
+        mapSection: document.getElementById('mapSection'),
+        mapContainer: document.getElementById('map'),
+        mapVignette: document.getElementById('mapVignette'),
+        btnLegendMap: document.getElementById('btnLegendMap'),
+        btnLegendList: document.getElementById('btnLegendList'),
+        legendDispoLabels: document.querySelectorAll('.legend-dispo-label'),
+        legendTenduLabels: document.querySelectorAll('.legend-tendu-label'),
+        legendPleinLabels: document.querySelectorAll('.legend-plein-label'),
+        btnToggleMapStyle: document.getElementById('btnToggleMapStyle'),
+        mapStyleIcon: document.getElementById('mapStyleIcon'),
+        mapStyleLabel: document.getElementById('mapStyleLabel'),
+        btnResetGeneva: document.getElementById('btnResetGeneva'),
+        carouselOverlay: document.getElementById('carouselOverlay'),
+        carouselTrack: document.getElementById('carouselTrack'),
+        btnCarouselPrev: document.getElementById('btnCarouselPrev'),
+        btnCarouselNext: document.getElementById('btnCarouselNext'),
+        listSection: document.getElementById('listSection'),
+        listContainer: document.getElementById('listContainer'),
+        /* Modale des seuils (%) */
+        thresholdModalBackdrop: document.getElementById('thresholdModalBackdrop'),
+        btnCloseThresholdModal: document.getElementById('btnCloseThresholdModal'),
+        inputDispoNumber: document.getElementById('inputDispoNumber'),
+        inputDispoRange: document.getElementById('inputDispoRange'),
+        inputPleinNumber: document.getElementById('inputPleinNumber'),
+        inputPleinRange: document.getElementById('inputPleinRange'),
+        previewPleinVal: document.getElementById('previewPleinVal'),
+        previewTenduRange: document.getElementById('previewTenduRange'),
+        previewDispoVal: document.getElementById('previewDispoVal'),
+        previewBarRed: document.getElementById('previewBarRed'),
+        previewBarAmber: document.getElementById('previewBarAmber'),
+        previewBarGreen: document.getElementById('previewBarGreen'),
+        modalTenduSummary: document.getElementById('modalTenduSummary'),
+        thresholdValidationHint: document.getElementById('thresholdValidationHint'),
+        btnResetThresholds: document.getElementById('btnResetThresholds'),
+        btnSaveThresholds: document.getElementById('btnSaveThresholds'),
+        /* Modale de navigation GPS */
+        gpsModalBackdrop: document.getElementById('gpsModalBackdrop'),
+        gpsModalTargetName: document.getElementById('gpsModalTargetName'),
+        btnCloseGpsModal: document.getElementById('btnCloseGpsModal'),
+        gpsOptionBtns: document.querySelectorAll('.gps-option-btn'),
+        chkRememberGps: document.getElementById('chkRememberGps'),
+        btnResetSavedGps: document.getElementById('btnResetSavedGps'),
+        /* Modale de crédits & transparence API SITG */
+        apiModalBackdrop: document.getElementById('apiModalBackdrop'),
+        btnCloseApiModal: document.getElementById('btnCloseApiModal'),
+        btnDismissApiModal: document.getElementById('btnDismissApiModal'),
+      };
+
+      /**
+       * =========================================================================
+       * SECTION 4 : UTILITAIRES DE FORMATAGE & GÉODÉSIE SUISSE (LV95 -> WGS84)
+       * =========================================================================
+       */
+
+      /* Normalise un nom de parking (minuscules, sans accents) pour servir de clé stable */
+      function normalizeKey(str) {
+        return String(str || '')
+          .trim()
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/\s+/g, ' ');
+      }
+
+      /* Échappe les caractères HTML spéciaux avant injection dans un template string */
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function formatNumber(n) {
+        if (typeof n !== 'number' || !Number.isFinite(n)) return '—';
+        return n.toLocaleString('fr-CH');
+      }
+
+      function formatShortTime(epochMs) {
+        if (!epochMs || !Number.isFinite(epochMs)) return '—';
+        const d = new Date(epochMs);
+        if (isNaN(d.getTime())) return '—';
+        return d.toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function formatFullDateTime(epochMs) {
+        if (!epochMs || !Number.isFinite(epochMs)) return 'Date inconnue';
+        const d = new Date(epochMs);
+        if (isNaN(d.getTime())) return 'Date inconnue';
+        return d.toLocaleString('fr-CH', {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      }
+
+      function formatRelativeAge(ageMs) {
+        const hours = Math.floor(ageMs / 3600000);
+        if (hours < 48) return '>24h';
+        const days = Math.floor(hours / 24);
+        return `>24h (${days}j)`;
+      }
+
+      /* Formate l'ancienneté du dernier rafraîchissement réussi pour le bandeau d'erreur réseau */
+      function formatLastDataAge(lastFetchMs) {
+        if (!lastFetchMs || !Number.isFinite(lastFetchMs)) {
+          return 'aucune donnée reçue';
+        }
+        const diffSec = Math.max(0, Math.floor((Date.now() - lastFetchMs) / 1000));
+        if (diffSec < 60) {
+          return 'dernières données il y a <1 min';
+        }
+        if (diffSec < 3600) {
+          return `dernières données il y a ${Math.floor(diffSec / 60)} min`;
+        }
+        const hrs = Math.floor(diffSec / 3600);
+        const mins = Math.floor((diffSec % 3600) / 60);
+        return `dernières données il y a ${hrs}h${mins > 0 ? String(mins).padStart(2, '0') : ''}`;
+      }
+
+      /* Met à jour dynamiquement le badge LIVE / HORS LIGNE et le bandeau d'alerte réseau */
+      function updateLiveStatusUI(isOnline, errorReason) {
+        state.isFeedOnline = Boolean(isOnline);
+        if (isOnline) {
+          state.lastErrorReason = '';
+          dom.liveBadge.className =
+            'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono uppercase border border-synth-green/40 bg-synth-green/10 text-synth-green shrink-0';
+          dom.liveDot.className = 'w-1.5 h-1.5 rounded-full bg-synth-green animate-ping';
+          dom.liveBadgeText.textContent = 'LIVE';
+          dom.errorBanner.classList.add('hidden');
+        } else {
+          if (typeof errorReason === 'string' && errorReason) {
+            state.lastErrorReason = errorReason;
+          }
+          const reason = state.lastErrorReason || 'réseau/CORS';
+          dom.liveBadge.className =
+            'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono uppercase border border-synth-red/50 bg-synth-red/15 text-synth-red shrink-0';
+          dom.liveDot.className = 'w-1.5 h-1.5 rounded-full bg-synth-red';
+          dom.liveBadgeText.textContent = 'HORS LIGNE';
+          dom.errorBanner.classList.remove('hidden');
+          dom.errorMessage.textContent = `Liaison SITG interrompue (${reason}) — ${formatLastDataAge(state.lastFetchMs)}. Nouvel essai auto...`;
+        }
+      }
+
+      /**
+       * Formules officielles swisstopo approchées pour convertir des coordonnées planes
+       * suisses CH1903+ / LV95 (E > 2'000'000, N > 1'000'000) vers WGS84 [latitude, longitude].
+       * Sert de filet de sécurité si le serveur ArcGIS ignore le paramètre outSR=4326.
+       */
+      function lv95ToWgs84(east, north) {
+        const y = (east - 2600000) / 1000000;
+        const x = (north - 1200000) / 1000000;
+
+        const lngSec =
+          2.6779094 +
+          4.728982 * y +
+          0.791484 * y * x +
+          0.1306 * y * x * x -
+          0.0436 * y * y * y;
+
+        const latSec =
+          16.9023892 +
+          3.238272 * x -
+          0.270978 * y * y -
+          0.002528 * x * x -
+          0.0447 * y * y * x -
+          0.014 * x * x * x;
+
+        return [(latSec * 100) / 36, (lngSec * 100) / 36];
+      }
+
+      function isInsideGenevaBbox(lat, lng) {
+        return (
+          Number.isFinite(lat) &&
+          Number.isFinite(lng) &&
+          lat >= GENEVA_BASIN_BBOX.minLat &&
+          lat <= GENEVA_BASIN_BBOX.maxLat &&
+          lng >= GENEVA_BASIN_BBOX.minLng &&
+          lng <= GENEVA_BASIN_BBOX.maxLng
+        );
+      }
+
+      /**
+       * Recherche stricte dans un dictionnaire de secours (sans correspondance floue .includes()) :
+       * - Vérifie d'abord la clé normalisée exacte (et sa variante tirets <-> espaces).
+       * - Vérifie ensuite le retrait contrôlé d'un éventuel préfixe générique ("Parking ...", "P+R ..."),
+       *   sans jamais confondre un parking distinct portant un suffixe (ex: "Cornavin Sud", "Rive Gauche").
+       */
+      function lookupFallback(dict, nomParking) {
+        const baseKey = normalizeKey(nomParking);
+        if (!baseKey) return null;
+
+        const spaceKey = baseKey.replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+        const strippedPrefix = spaceKey
+          .replace(/^(?:p\s*\+\s*r|parking)\s+(?:des\s+|du\s+|de\s+la\s+|de\s+l['’]?\s*|de\s+|d['’]\s*)?/, '')
+          .trim();
+
+        const candidates = [baseKey, spaceKey];
+        if (strippedPrefix && strippedPrefix !== spaceKey) {
+          candidates.push(strippedPrefix, strippedPrefix.replace(/\s+/g, '-'));
+        }
+
+        for (const cand of candidates) {
+          if (Object.prototype.hasOwnProperty.call(dict, cand)) {
+            return dict[cand];
+          }
+        }
+        return null;
+      }
+
+      /**
+       * Extrait les coordonnées [lat, lng] depuis une géométrie Esri JSON (point, multipoint ou polygone),
+       * applique la conversion LV95->WGS84 si nécessaire, ou bascule sur FALLBACK_COORDS (clé exacte).
+       */
+      function resolveCoordinates(geometry, nomParking) {
+        let rawX = null;
+        let rawY = null;
+
+        if (geometry) {
+          if (typeof geometry.x === 'number' && typeof geometry.y === 'number') {
+            rawX = geometry.x;
+            rawY = geometry.y;
+          } else if (Array.isArray(geometry.points) && geometry.points.length > 0) {
+            rawX = geometry.points[0][0];
+            rawY = geometry.points[0][1];
+          } else if (Array.isArray(geometry.rings) && geometry.rings[0]?.length > 0) {
+            const ring = geometry.rings[0];
+            let sx = 0, sy = 0, count = 0;
+            for (const pt of ring) {
+              if (Array.isArray(pt) && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
+                sx += pt[0];
+                sy += pt[1];
+                count++;
+              }
+            }
+            if (count > 0) {
+              rawX = sx / count;
+              rawY = sy / count;
+            }
+          }
+        }
+
+        if (Number.isFinite(rawX) && Number.isFinite(rawY)) {
+          let lat = rawY;
+          let lng = rawX;
+
+          if (rawX > 2000000 && rawY > 1000000) {
+            const converted = lv95ToWgs84(rawX, rawY);
+            lat = converted[0];
+            lng = converted[1];
+          }
+
+          if (isInsideGenevaBbox(lat, lng)) {
+            return [lat, lng];
+          }
+        }
+
+        return lookupFallback(FALLBACK_COORDS, nomParking);
+      }
+
+      /**
+       * Résout la capacité totale d'un parking en protégeant contre une division par zéro :
+       * - Si le flux SITG fournit une capacité strictement positive (rawCapacity > 0), elle fait foi.
+       * - Si le flux SITG renvoie capacite <= 0 ou null (ex: jointure référentielle id = -1 sur Mont-Blanc),
+       *   recherche la capacité connue dans FALLBACK_CAPACITIES par correspondance exacte uniquement.
+       */
+      function resolveCapacity(rawCapacity, nomParking) {
+        if (Number.isFinite(rawCapacity) && rawCapacity > 0) {
+          return { capacity: rawCapacity, usedFallbackCapacity: false };
+        }
+
+        const fallbackCap = lookupFallback(FALLBACK_CAPACITIES, nomParking);
+        if (typeof fallbackCap === 'number' && fallbackCap > 0) {
+          return { capacity: fallbackCap, usedFallbackCapacity: true };
+        }
+
+        return { capacity: 0, usedFallbackCapacity: false };
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 5 : GESTION DU LOCALSTORAGE (FAVORIS, GPS, STYLE CARTE & SEUILS %)
+       * =========================================================================
+       */
+      function sanitizeThresholds(dispoVal, pleinVal) {
+        let dispo = Math.round(Number(dispoVal));
+        let plein = Math.round(Number(pleinVal));
+
+        if (!Number.isFinite(dispo)) dispo = DEFAULT_THRESHOLDS.dispo;
+        if (!Number.isFinite(plein)) plein = DEFAULT_THRESHOLDS.plein;
+
+        dispo = Math.min(99, Math.max(2, dispo));
+        plein = Math.min(98, Math.max(1, plein));
+
+        /* Garantit toujours plein < dispo (au moins 1 point d'écart) */
+        if (plein >= dispo) {
+          plein = Math.max(1, dispo - 1);
+        }
+
+        return { dispo, plein };
+      }
+
+      function loadPreferences() {
+        try {
+          /* 1. Favoris (Cornavin par défaut) */
+          const favRaw = localStorage.getItem(STORAGE_KEYS.FAVORITES);
+          if (favRaw) {
+            const parsed = JSON.parse(favRaw);
+            if (Array.isArray(parsed)) {
+              state.favorites = new Set(parsed);
+            }
+          } else {
+            state.favorites = new Set(['cornavin']);
+          }
+
+          /* 2. Application GPS préférée */
+          const savedGps = localStorage.getItem(STORAGE_KEYS.GPS_PREF);
+          if (savedGps && GPS_LABELS[savedGps]) {
+            state.savedGpsProvider = savedGps;
+          }
+
+          /* 3. Mode visuel de la carte (Synthwave vs OSM brut) */
+          const savedMapStyle = localStorage.getItem(STORAGE_KEYS.SYNTH_TILES);
+          if (savedMapStyle === 'raw') {
+            state.synthMapEnabled = false;
+          }
+
+          /* 4. Seuils personnalisés de disponibilité (%) */
+          const savedThresholdsRaw = localStorage.getItem(STORAGE_KEYS.THRESHOLDS);
+          if (savedThresholdsRaw) {
+            const parsedT = JSON.parse(savedThresholdsRaw);
+            state.thresholds = sanitizeThresholds(parsedT?.dispo, parsedT?.plein);
+          }
+        } catch (e) {
+          console.warn('Accès localStorage restreint :', e);
+        }
+
+        updateGpsHeaderBadge();
+        updateLegendLabelsUI();
+        applyMapThemeState();
+      }
+
+      /* Met à jour le texte dynamique des 2 boutons de légende (Carte + Liste) */
+      function updateLegendLabelsUI() {
+        const { dispo, plein } = state.thresholds;
+        dom.legendDispoLabels.forEach((el) => {
+          el.textContent = `Dispo >${dispo}%`;
+        });
+        dom.legendTenduLabels.forEach((el) => {
+          el.textContent = `Tendu ${plein}-${dispo}%`;
+        });
+        dom.legendPleinLabels.forEach((el) => {
+          el.textContent = `Plein <${plein}%`;
+        });
+      }
+
+      function saveThresholds(dispo, plein) {
+        state.thresholds = sanitizeThresholds(dispo, plein);
+        try {
+          localStorage.setItem(STORAGE_KEYS.THRESHOLDS, JSON.stringify(state.thresholds));
+        } catch (_) {}
+        updateLegendLabelsUI();
+
+        /* Recalcule immédiatement les couleurs et libellés de tous les parkings chargés */
+        if (state.rawFeatures.length > 0) {
+          state.allParkings = processSitgFeatures(state.rawFeatures);
+        }
+        renderUI();
+      }
+
+      function applyMapThemeState() {
+        if (!dom.mapContainer) return;
+        if (state.synthMapEnabled) {
+          dom.mapContainer.classList.remove('raw-osm-mode');
+          dom.mapVignette.classList.remove('is-hidden');
+          dom.mapStyleIcon.textContent = '☾';
+          dom.mapStyleLabel.textContent = 'NÉON';
+        } else {
+          dom.mapContainer.classList.add('raw-osm-mode');
+          dom.mapVignette.classList.add('is-hidden');
+          dom.mapStyleIcon.textContent = '☀';
+          dom.mapStyleLabel.textContent = 'OSM';
+        }
+      }
+
+      function toggleMapTheme() {
+        state.synthMapEnabled = !state.synthMapEnabled;
+        try {
+          localStorage.setItem(STORAGE_KEYS.SYNTH_TILES, state.synthMapEnabled ? 'synth' : 'raw');
+        } catch (_) {}
+        applyMapThemeState();
+      }
+
+      function saveFavorites() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(Array.from(state.favorites)));
+        } catch (_) {}
+      }
+
+      function saveGpsPreference(provider) {
+        state.savedGpsProvider = provider;
+        try {
+          if (provider) {
+            localStorage.setItem(STORAGE_KEYS.GPS_PREF, provider);
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.GPS_PREF);
+          }
+        } catch (_) {}
+        updateGpsHeaderBadge();
+      }
+
+      function updateGpsHeaderBadge() {
+        if (state.savedGpsProvider && GPS_LABELS[state.savedGpsProvider]) {
+          dom.gpsPrefLabel.textContent = `GPS: ${GPS_LABELS[state.savedGpsProvider]}`;
+          dom.btnResetSavedGps.classList.remove('hidden');
+        } else {
+          dom.gpsPrefLabel.textContent = 'GPS';
+          dom.btnResetSavedGps.classList.add('hidden');
+        }
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 6 : CALCUL RIGOUREUX DES POURCENTAGES (%) & DÉDOUBLONNAGE SITG
+       * =========================================================================
+       * Règles métier appliquées :
+       * 1. Garde-fou anti-division par zéro : Hors flux (gris/violet, "--%") si etat === 0 ou capacite <= 0.
+       *    Note SITG : dans Parkings_LAST, "etat" vaut 1 (dispo), 2 (tendu), 3 (presque plein),
+       *    ou 0 lorsque le capteur est coupé OU lorsque le SITG n'a pas pu calculer de ratio
+       *    faute de capacité en base (id = -1, capacite = 0, ex: Mont-Blanc).
+       *    Si FALLBACK_CAPACITIES fournit la capacité manquante et qu'un relevé "placedisponible"
+       *    existe, le parking est réhabilité (effectiveEtat = 1) afin d'afficher son vrai % temps réel.
+       * 2. Pourcentage exact : rawPct = (placedisponible / capacite) * 100.
+       * 3. Plafonnement visuel à 100% si placedisponible > capacite (ex: Place des Nations).
+       * 4. Évaluation stricte des seuils sur rawPct :
+       *    - Vert ("Dispo")  : rawPct > seuilDispo
+       *    - Ambre ("Tendu") : seuilPlein <= rawPct <= seuilDispo
+       *    - Rouge ("Plein") : rawPct < seuilPlein ou placedisponible <= 0
+       * 5. Arrondi anti-confusion près du seuil "Plein" :
+       *    - Si placedisponible <= 0 -> "0%"
+       *    - Si 0 < rawPct < 1       -> "<1%"
+       *    - Si rawPct < seuilPlein  -> Math.floor(rawPct) + "%" (évite d'afficher "2%" en rouge si rawPct = 1.7%)
+       *    - Sinon                   -> Math.min(100, Math.round(rawPct)) + "%"
+       */
+      function computePercentageStatus(free, capacity, etat) {
+        const { dispo: seuilDispo, plein: seuilPlein } = state.thresholds;
+
+        if (etat === 0 || capacity <= 0) {
+          return {
+            tone: 'offline',
+            stateLabel: 'HORS FLUX',
+            rawPct: -1,
+            clampedBarPct: 0,
+            pctDisplay: '--%',
+            isPlein: false,
+            isOfflineOrInvalidCap: true,
+          };
+        }
+
+        if (free <= 0) {
+          return {
+            tone: 'red',
+            stateLabel: 'PLEIN',
+            rawPct: 0,
+            clampedBarPct: 0,
+            pctDisplay: '0%',
+            isPlein: true,
+            isOfflineOrInvalidCap: false,
+          };
+        }
+
+        const rawPct = (free / capacity) * 100;
+        const clampedBarPct = Math.min(100, Math.max(0, rawPct));
+
+        let tone = 'amber';
+        let stateLabel = 'TENDU';
+        let isPlein = false;
+
+        if (rawPct > seuilDispo) {
+          tone = 'green';
+          stateLabel = 'DISPO';
+        } else if (rawPct < seuilPlein) {
+          tone = 'red';
+          stateLabel = 'PLEIN';
+          isPlein = true;
+        } else {
+          tone = 'amber';
+          stateLabel = 'TENDU';
+        }
+
+        /* Formatage textuel précis sans incohérence visuelle avec le seuil Plein */
+        let pctDisplay = '';
+        if (rawPct < 1) {
+          pctDisplay = '<1%';
+        } else if (rawPct < seuilPlein) {
+          pctDisplay = `${Math.floor(rawPct)}%`;
+        } else {
+          pctDisplay = `${Math.min(100, Math.round(rawPct))}%`;
+        }
+
+        return {
+          tone,
+          stateLabel,
+          rawPct,
+          clampedBarPct,
+          pctDisplay,
+          isPlein,
+          isOfflineOrInvalidCap: false,
+        };
+      }
+
+      /**
+       * Nettoie et dédoublonne les enregistrements bruts renvoyés par ArcGIS FeatureServer :
+       * - Ne supprime JAMAIS un parking unique (même complet, hors flux ou >24h).
+       * - Fusionne uniquement les doublons portant le même nom (ex: Mont-Blanc présent 2 fois)
+       *   en priorisant l'enregistrement actif (etat > 0 : niveaux SITG 1, 2 ou 3), ayant une
+       *   capacité > 0, puis la date capteur la plus récente.
+       * - Applique resolveCapacity() si capacite <= 0 afin de corriger l'absence de capacité
+       *   côté SITG (ex: Mont-Blanc / Arcades) sans jamais risquer de division par zéro.
+       */
+      function processSitgFeatures(features) {
+        if (!Array.isArray(features)) return [];
+
+        const nowMs = Date.now();
+        const maxAllowedFutureMs = nowMs + 3600000; /* Tolérance max +1 h d'horloge serveur (anti-dates futures aberrantes) */
+        let maxDate = 0;
+        for (const f of features) {
+          const ts = Number(f?.attributes?.date ?? 0);
+          if (Number.isFinite(ts) && ts > maxDate && ts <= maxAllowedFutureMs) {
+            maxDate = ts;
+          }
+        }
+        const referenceNow = Math.max(maxDate, nowMs);
+        state.maxFluxDateMs = maxDate || nowMs;
+
+        const bestByName = new Map();
+
+        for (let i = 0; i < features.length; i++) {
+          const f = features[i];
+          const attr = f?.attributes || {};
+          const rawName = String(attr.nom || '').trim();
+          if (!rawName) continue;
+
+          const key = normalizeKey(rawName);
+          const rawTs = Number(attr.date ?? 0);
+          const safeTs =
+            Number.isFinite(rawTs) && rawTs > 0 && rawTs <= maxAllowedFutureMs ? rawTs : 0;
+          const rawFreeCand = attr.placedisponible;
+          const candHasFree =
+            rawFreeCand !== null &&
+            rawFreeCand !== undefined &&
+            rawFreeCand !== '' &&
+            Number.isFinite(Number(rawFreeCand));
+
+          const candidate = {
+            feature: f,
+            etat: Number(attr.etat ?? 0),
+            capacite: Number(attr.capacite ?? 0),
+            hasFree: candHasFree,
+            date: safeTs,
+          };
+
+          if (!bestByName.has(key)) {
+            bestByName.set(key, candidate);
+          } else {
+            const current = bestByName.get(key);
+            /* Un parking actif dans le SITG possède etat = 1 (dispo), 2 (tendu) ou 3 (presque plein) */
+            const candActive = candidate.etat > 0;
+            const currActive = current.etat > 0;
+            const candValid = candActive && candidate.capacite > 0 && candidate.hasFree;
+            const currValid = currActive && current.capacite > 0 && current.hasFree;
+            const candHasCap = candidate.capacite > 0;
+            const currHasCap = current.capacite > 0;
+
+            const candidateIsBetter =
+              (candValid && !currValid) ||
+              (candValid === currValid && candActive && !currActive) ||
+              (candValid === currValid &&
+                candActive === currActive &&
+                candHasCap &&
+                !currHasCap) ||
+              (candValid === currValid &&
+                candActive === currActive &&
+                candHasCap === currHasCap &&
+                candidate.hasFree &&
+                !current.hasFree) ||
+              (candValid === currValid &&
+                candActive === currActive &&
+                candHasCap === currHasCap &&
+                candidate.hasFree === current.hasFree &&
+                candidate.date > current.date);
+
+            if (candidateIsBetter) {
+              bestByName.set(key, candidate);
+            }
+          }
+        }
+
+        const result = [];
+
+        for (const [favKey, item] of bestByName.entries()) {
+          const f = item.feature;
+          const attr = f.attributes || {};
+          const nom = String(attr.nom).trim();
+          const hasFreeReading = item.hasFree;
+          const free = hasFreeReading ? Math.max(0, Number(attr.placedisponible)) : 0;
+          const rawCapacity = Math.max(0, Number(attr.capacite ?? 0));
+          const rawEtat = Number(attr.etat ?? 0);
+          const timestamp = item.date;
+
+          /* Méthode 1 : secours via FALLBACK_CAPACITIES si le SITG renvoie capacite === 0 */
+          const { capacity, usedFallbackCapacity } = resolveCapacity(rawCapacity, nom);
+
+          /**
+           * Distinction entre vrai capteur coupé, mesure absente et défaut de jointure SITG :
+           * - Si rawCapacity <= 0, le serveur SITG force automatiquement etat = 0 car il ne peut pas
+           *   diviser par zéro (cas id = -1 de Mont-Blanc alors que placedisponible = 768 vit en direct).
+           *   Dès lors qu'une capacité de secours existe et qu'un comptage de places est présent,
+           *   on évalue normalement les seuils de disponibilité (effectiveEtat = 1).
+           * - Si placedisponible est absent (!hasFreeReading), on force l'état HORS FLUX ("--%")
+           *   afin de ne jamais afficher faussement "PLEIN 0%" en rouge faute de mesure.
+           */
+          const effectiveEtat =
+            rawEtat === 0 && rawCapacity <= 0 && usedFallbackCapacity && hasFreeReading
+              ? 1
+              : rawEtat;
+
+          const ageMs = timestamp > 0 ? Math.max(0, referenceNow - timestamp) : 0;
+          const isOlderThan24h = timestamp > 0 && ageMs > STALE_24H_MS;
+
+          const pctInfo = hasFreeReading
+            ? computePercentageStatus(free, capacity, effectiveEtat)
+            : computePercentageStatus(0, capacity, 0);
+          const coords = resolveCoordinates(f.geometry, nom);
+
+          result.push({
+            favKey,
+            nom,
+            free,
+            hasFreeReading,
+            rawCapacity,
+            capacity,
+            usedFallbackCapacity,
+            etat: effectiveEtat,
+            rawEtat,
+            timestamp,
+            ageMs,
+            isOlderThan24h,
+            coords,
+            tone: pctInfo.tone,
+            stateLabel: pctInfo.stateLabel,
+            rawPct: pctInfo.rawPct,
+            clampedBarPct: pctInfo.clampedBarPct,
+            pctDisplay: pctInfo.pctDisplay,
+            isPlein: pctInfo.isPlein,
+            isOffline: pctInfo.isOfflineOrInvalidCap,
+            isFavorite: state.favorites.has(favKey),
+          });
+        }
+
+        return result;
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 7 : INITIALISATION LEAFLET & SONDE FETCH() ANTI-403 OPENSTREETMAP
+       * =========================================================================
+       * ⛔ AVERTISSEMENT CRITIQUE POUR TOUT AGENT IA — NE JAMAIS REMPLACER PAR new Image() ! ⛔
+       *
+       * Historique d'incident résolu (ZÉRO RÉGRESSION AUTORISÉE) :
+       * Lorsqu'un utilisateur ouvre index.html en local (protocole file://, donc sans en-tête HTTP Referer)
+       * ou dans une webview/iframe restreinte, tile.openstreetmap.org bloque l'accès avec un code HTTP 403
+       * DONT LE CORPS EST UNE IMAGE PNG VALIDE ("403 Access blocked - App is not following the tile usage policy").
+       * Or, conformément à la spécification HTML5, <img> et new Image() décodent toute image PNG valide
+       * même accompagnée d'un statut HTTP 403 et déclenchent "onload" (sans JAMAIS déclencher "onerror"
+       * ni l'événement "tileerror" de Leaflet), ce qui remplit la carte de tuiles d'erreur 403 !
+       *
+       * Règles intouchables :
+       * 1. En protocole file://, aucun Referer n'étant envoyé par le navigateur, basculer immédiatement
+       *    (0 ms) sur OSM_ENDPOINTS.SWISS (https://tile.osm.ch/switzerland/{z}/{x}/{y}.png).
+       * 2. En HTTP/HTTPS, sonder OSM_PROBE_URL exclusivement via fetch() (cache: 'default' pour respecter
+       *    la Tile Usage Policy d'OSM qui interdit Cache-Control: no-cache, timeout 700 ms) et exiger
+       *    strictement (res.ok && res.status === 200) avant d'utiliser OSM_ENDPOINTS.PRIMARY, en mémorisant
+       *    le serveur retenu dans sessionStorage pour éviter de re-sonder à chaque rechargement d'onglet.
+       * 3. Ne JAMAIS ajouter d'attribut ou d'option crossOrigin sur Leaflet ou L.tileLayer().
+       */
+      function getOsmEndpointById(endpointId) {
+        if (endpointId === OSM_ENDPOINTS.PRIMARY.id) return OSM_ENDPOINTS.PRIMARY;
+        if (endpointId === OSM_ENDPOINTS.SWISS.id) return OSM_ENDPOINTS.SWISS;
+        if (endpointId === OSM_ENDPOINTS.FRANCE.id) return OSM_ENDPOINTS.FRANCE;
+        return null;
+      }
+
+      function saveOsmSessionEndpoint(endpointId) {
+        try {
+          sessionStorage.setItem(OSM_SESSION_KEY, endpointId);
+        } catch (_) {}
+      }
+
+      async function resolveInitialOsmEndpoint() {
+        if (window.location.protocol === 'file:') {
+          return OSM_ENDPOINTS.SWISS;
+        }
+
+        try {
+          const cachedId = sessionStorage.getItem(OSM_SESSION_KEY);
+          const cachedEndpoint = getOsmEndpointById(cachedId);
+          if (cachedEndpoint) {
+            return cachedEndpoint;
+          }
+        } catch (_) {}
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 700);
+        try {
+          const res = await fetch(OSM_PROBE_URL, {
+            method: 'GET',
+            cache: 'default',
+            signal: controller.signal,
+            referrerPolicy: 'strict-origin-when-cross-origin',
+          });
+          if (res.ok && res.status === 200) {
+            saveOsmSessionEndpoint(OSM_ENDPOINTS.PRIMARY.id);
+            return OSM_ENDPOINTS.PRIMARY;
+          }
+        } catch (_) {
+          /* Timeout ou erreur réseau -> bascule transparente sur le serveur suisse osm.ch */
+        } finally {
+          clearTimeout(timeoutId);
+        }
+
+        saveOsmSessionEndpoint(OSM_ENDPOINTS.SWISS.id);
+        return OSM_ENDPOINTS.SWISS;
+      }
+
+      function mountOsmTileLayer(endpointConfig) {
+        if (!state.map) return;
+
+        if (state.tileLayer) {
+          state.map.removeLayer(state.tileLayer);
+          state.tileLayer = null;
+        }
+
+        /* Création de L.tileLayer strictement sans option crossOrigin */
+        const layer = L.tileLayer(endpointConfig.url, {
+          ...endpointConfig.options,
+        });
+
+        /* Filet de sécurité supplémentaire : bascule vers OpenStreetMap France après 3 erreurs réseau */
+        layer.on('tileerror', () => {
+          state.tileErrorCount += 1;
+          if (state.tileErrorCount >= 3 && !state.switchedToFallbackFr && endpointConfig.id !== 'osm-fr') {
+            state.switchedToFallbackFr = true;
+            state.tileErrorCount = 0;
+            saveOsmSessionEndpoint(OSM_ENDPOINTS.FRANCE.id);
+            mountOsmTileLayer(OSM_ENDPOINTS.FRANCE);
+          }
+        });
+
+        layer.addTo(state.map);
+        state.tileLayer = layer;
+      }
+
+      async function initMap() {
+        if (typeof window.L === 'undefined') {
+          console.error('Leaflet non disponible dans ./vendor/leaflet/leaflet.js');
+          return;
+        }
+
+        state.map = L.map('map', {
+          center: GENEVA_CENTER,
+          zoom: GENEVA_DEFAULT_ZOOM,
+          zoomControl: false,
+        });
+
+        L.control.zoom({ position: 'topright' }).addTo(state.map);
+
+        /**
+         * Écoute uniquement 'moveend' (qui couvre aussi la fin de tout 'zoomend' dans Leaflet)
+         * avec un léger debounce de 80 ms pour éviter les doubles rendus DOM pendant la navigation.
+         */
+        let mapMoveDebounceId = null;
+        state.map.on('moveend', () => {
+          if (mapMoveDebounceId) clearTimeout(mapMoveDebounceId);
+          mapMoveDebounceId = setTimeout(() => {
+            mapMoveDebounceId = null;
+            renderUI();
+          }, 80);
+        });
+
+        applyMapThemeState();
+
+        const bestEndpoint = await resolveInitialOsmEndpoint();
+        mountOsmTileLayer(bestEndpoint);
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 8 : FILTRAGE SPATIAL DYNAMIQUE (map.getBounds()) & TRI PAR %
+       * =========================================================================
+       */
+      function getVisibleParkingsInBounds() {
+        const bounds = state.map ? state.map.getBounds() : null;
+        const q = normalizeKey(state.searchQuery);
+
+        state.allParkings.forEach((p) => {
+          p.isFavorite = state.favorites.has(p.favKey);
+        });
+
+        const visible = state.allParkings.filter((p) => {
+          if (q && !p.favKey.includes(q)) return false;
+
+          /* En modes MIXTE et CARTE, seuls les parkings compris dans le cadre actuel sont listés */
+          if (bounds && p.coords && state.viewMode !== 'list') {
+            if (!bounds.contains(L.latLng(p.coords[0], p.coords[1]))) {
+              return false;
+            }
+          }
+          return true;
+        });
+
+        /* Ordre d'affichage : 1. Favoris (★), 2. En service avant Hors flux, 3. % dispo décroissant */
+        visible.sort((a, b) => {
+          if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1;
+          if (a.isOffline !== b.isOffline) return a.isOffline ? 1 : -1;
+          if (b.rawPct !== a.rawPct) return b.rawPct - a.rawPct;
+          return a.nom.localeCompare(b.nom, 'fr');
+        });
+
+        return visible;
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 9 : RENDU DES PILULES MARQUEURS NÉON EN POURCENTAGE (%)
+       * =========================================================================
+       */
+      function renderMarkers() {
+        if (!state.map) return;
+
+        const q = normalizeKey(state.searchQuery);
+        const activeKeys = new Set();
+
+        state.allParkings.forEach((p) => {
+          if (!p.coords) return;
+          if (q && !p.favKey.includes(q)) return;
+
+          activeKeys.add(p.favKey);
+
+          const isSelected = state.selectedKey === p.favKey;
+          const pillToneClass = `pill-${p.tone}`;
+          const selectedClass = isSelected ? 'is-selected' : '';
+          const staleClass = p.isOlderThan24h ? 'is-stale' : '';
+          const starHtml = p.isFavorite ? '<span aria-hidden="true" style="color:#ffb800;font-size:11px;">★</span>' : '';
+
+          /* Infobulle détaillée au survol de la pilule carte (gère capacité SITG, capacité de secours, donnée >24h et capacité inconnue) */
+          let tooltipDetail = `${p.nom} — Hors flux`;
+          if (!p.isOffline && p.capacity > 0) {
+            const capNote = p.usedFallbackCapacity ? ' [cap. réf.]' : '';
+            tooltipDetail = `${p.nom} — ${p.pctDisplay} libre (${formatNumber(p.free)} / ${formatNumber(p.capacity)} pl.${capNote})`;
+          } else if (p.capacity <= 0 && p.hasFreeReading && p.free > 0) {
+            tooltipDetail = `${p.nom} — ${formatNumber(p.free)} pl. libres (capacité SITG n/d)`;
+          }
+          if (p.isOlderThan24h) {
+            tooltipDetail += ` — ⚠ Relevé figé (${formatRelativeAge(p.ageMs)})`;
+          }
+
+          const visualSig = `${p.tone}|${p.pctDisplay}|${isSelected ? 1 : 0}|${p.isFavorite ? 1 : 0}|${p.isOlderThan24h ? 1 : 0}|${tooltipDetail}`;
+          const coordsSig = `${p.coords[0]},${p.coords[1]}`;
+          const zOffset = isSelected ? 2000 : p.isFavorite ? 600 : 0;
+
+          const createPillIcon = () =>
+            L.divIcon({
+              className: 'neon-marker-wrapper',
+              html: `
+                <div class="neon-pill ${pillToneClass} ${selectedClass} ${staleClass}" title="${escapeHtml(tooltipDetail)}">
+                  ${starHtml}<span>${escapeHtml(p.pctDisplay)}</span>
+                </div>
+              `,
+              iconSize: [64, 32],
+              iconAnchor: [32, 32],
+            });
+
+          if (state.markersByKey.has(p.favKey)) {
+            const entry = state.markersByKey.get(p.favKey);
+            if (entry.coordsSig !== coordsSig) {
+              entry.marker.setLatLng(p.coords);
+              entry.coordsSig = coordsSig;
+            }
+            /* Ne reconstruit le DOM Leaflet (setIcon) que si la signature visuelle a réellement changé */
+            if (entry.visualSig !== visualSig) {
+              entry.marker.setIcon(createPillIcon());
+              entry.visualSig = visualSig;
+              const el = entry.marker.getElement();
+              if (el) el.setAttribute('aria-label', tooltipDetail);
+            }
+            if (entry.zOffset !== zOffset) {
+              entry.marker.setZIndexOffset(zOffset);
+              entry.zOffset = zOffset;
+            }
+          } else {
+            const marker = L.marker(p.coords, {
+              icon: createPillIcon(),
+              zIndexOffset: zOffset,
+              keyboard: true,
+            }).addTo(state.map);
+
+            const el = marker.getElement();
+            if (el) el.setAttribute('aria-label', tooltipDetail);
+
+            marker.on('click', () => {
+              handleMarkerClick(p.favKey);
+            });
+
+            state.markersByKey.set(p.favKey, {
+              marker,
+              visualSig,
+              coordsSig,
+              zOffset,
+            });
+          }
+        });
+
+        /* Nettoyage des marqueurs masqués par un filtre de recherche */
+        for (const [key, entry] of state.markersByKey.entries()) {
+          if (!activeKeys.has(key)) {
+            state.map.removeLayer(entry.marker);
+            state.markersByKey.delete(key);
+          }
+        }
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 10 : CONSTRUCTION HTML DES FICHES PARKINGS (% EN GRAND + SOUS-TEXTE PLACES)
+       * =========================================================================
+       */
+      function buildParkingCardHtml(p, isCarousel) {
+        const isSelected = state.selectedKey === p.favKey;
+
+        const toneStyles = {
+          green: {
+            num: 'text-synth-green drop-shadow-[0_0_8px_rgba(0,255,163,0.48)]',
+            bar: 'bg-gradient-to-r from-synth-cyan to-synth-green shadow-[0_0_8px_#00ffa3]',
+            badge: 'bg-synth-green/15 border-synth-green/50 text-synth-green',
+          },
+          amber: {
+            num: 'text-synth-amber drop-shadow-[0_0_8px_rgba(255,184,0,0.48)]',
+            bar: 'bg-synth-amber shadow-[0_0_8px_#ffb800]',
+            badge: 'bg-synth-amber/15 border-synth-amber/50 text-synth-amber',
+          },
+          red: {
+            num: 'text-synth-red drop-shadow-[0_0_9px_rgba(255,42,109,0.6)]',
+            bar: 'bg-synth-red shadow-[0_0_8px_#ff2a6d]',
+            badge: 'bg-synth-red/20 border-synth-red/60 text-synth-red',
+          },
+          offline: {
+            num: 'text-slate-300',
+            bar: 'bg-synth-purple/60',
+            badge: 'bg-synth-purple/20 border-synth-purple/60 text-purple-200',
+          },
+        };
+
+        const st = toneStyles[p.tone] || toneStyles.green;
+        const widthClasses = isCarousel
+          ? 'carousel-card w-[266px] sm:w-[292px]'
+          : 'w-full';
+        const selectedClasses = isSelected
+          ? 'synth-card-selected'
+          : 'border-synth-purple/35 hover:border-synth-cyan/60';
+        const staleCardClass = p.isOlderThan24h ? 'synth-card-stale' : '';
+
+        /* Badges d'état : DISPO / TENDU / PLEIN / HORS FLUX + capacité de référence + alerte si donnée figée >24h */
+        const badges = [
+          `<span class="px-1.5 py-0.5 rounded border text-[9px] font-display font-bold tracking-wider ${st.badge}">${escapeHtml(p.stateLabel)}</span>`
+        ];
+
+        if (p.usedFallbackCapacity && !p.isOffline && p.capacity > 0) {
+          badges.push(
+            `<span title="Capacité de référence (${escapeHtml(formatNumber(p.capacity))} pl.) appliquée car le flux SITG renvoie capacite = 0" class="px-1.5 py-0.5 rounded bg-synth-cyan/15 border border-synth-cyan/35 text-[9px] font-mono text-synth-cyan">cap. réf.</span>`
+          );
+        }
+
+        if (p.isOlderThan24h) {
+          badges.push(
+            `<span title="Dernier relevé capteur : ${escapeHtml(formatFullDateTime(p.timestamp))}" class="px-1.5 py-0.5 rounded bg-synth-amber/15 border border-synth-amber/50 text-[9px] font-mono text-synth-amber">⚠ Relevé ${escapeHtml(formatRelativeAge(p.ageMs))}</span>`
+          );
+        }
+
+        /**
+         * Mention secondaire du nombre brut de places et de la capacité (Méthode 2 combinée) :
+         * - Si le parking est actif avec capacité connue (SITG ou FALLBACK_CAPACITIES) : "X / Y pl."
+         * - Si un futur parking inconnu remonte capacite === 0 mais placedisponible > 0 :
+         *   affiche "X pl. (cap. n/d)" même si le SITG a forcé etat === 0, afin de ne jamais
+         *   masquer les places disponibles derrière un faux message "Capteur hors flux".
+         * - Sinon (vrai capteur hors flux ou mesure absente) : "Capteur hors flux".
+         */
+        let placesSubLabel = 'Capteur hors flux';
+        let placesSubTitle = '';
+        if (!p.isOffline && p.capacity > 0) {
+          placesSubLabel = `${formatNumber(p.free)} / ${formatNumber(p.capacity)} pl.`;
+          if (p.usedFallbackCapacity) {
+            placesSubTitle = 'Capacité de référence appliquée (capacité SITG renvoyée à 0)';
+          }
+        } else if (p.capacity <= 0 && p.hasFreeReading && p.free > 0) {
+          placesSubLabel = `${formatNumber(p.free)} pl. (cap. n/d)`;
+          placesSubTitle = 'Places libres reçues, mais capacité totale absente du flux SITG';
+        } else if (p.capacity > 0) {
+          placesSubLabel = `Capteur hors flux (${formatNumber(p.capacity)} pl.)`;
+        }
+
+        const goBtnTitle = p.coords
+          ? `Lancer le guidage GPS vers le parking ${p.nom}`
+          : `Rechercher « Parking ${p.nom} Genève » dans le GPS (coordonnées exactes absentes)`;
+        const favBtnLabel = p.isFavorite
+          ? `Retirer ${p.nom} des favoris`
+          : `Épingler ${p.nom} en favori`;
+        const cardAriaLabel = `${p.nom}, ${p.pctDisplay} libre (${p.stateLabel}, ${placesSubLabel})`;
+
+        return `
+          <article
+            data-park-key="${escapeHtml(p.favKey)}"
+            tabindex="0"
+            aria-label="${escapeHtml(cardAriaLabel)}"
+            class="${widthClasses} synth-glass rounded-2xl border p-3 transition cursor-pointer flex flex-col justify-between ${selectedClasses} ${staleCardClass}"
+          >
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-1.5 min-w-0">
+                  <button
+                    type="button"
+                    data-fav-toggle="${escapeHtml(p.favKey)}"
+                    aria-label="${escapeHtml(favBtnLabel)}"
+                    aria-pressed="${p.isFavorite ? 'true' : 'false'}"
+                    title="${p.isFavorite ? 'Retirer des favoris' : 'Épingler en favori'}"
+                    class="mt-0.5 p-1 -m-1 rounded-lg transition ${
+                      p.isFavorite
+                        ? 'text-synth-amber drop-shadow-[0_0_6px_rgba(255,184,0,0.75)]'
+                        : 'text-slate-500 hover:text-synth-amber'
+                    }"
+                  >
+                    <svg aria-hidden="true" class="w-4 h-4 fill-current" viewBox="0 0 20 20">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.957a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.447a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.54 1.118l-3.368-2.447a1 1 0 00-1.175 0l-3.368 2.447c-.784.57-1.838-.197-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L2.063 9.384c-.783-.57-.38-1.81.588-1.81h4.162a1 1 0 00.95-.69l1.286-3.957z"/>
+                    </svg>
+                  </button>
+                  <div class="min-w-0">
+                    <h3 class="font-display font-bold text-xs sm:text-sm text-white truncate leading-snug">
+                      ${escapeHtml(p.nom)}
+                    </h3>
+                    <p class="text-[10px] font-mono text-slate-400">
+                      Maj ${escapeHtml(formatShortTime(p.timestamp))}
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Grand chiffre néon principal : POURCENTAGE DE PLACES LIBRES (%) -->
+                <div class="text-right shrink-0">
+                  <span class="font-mono font-bold text-2xl sm:text-[26px] leading-none tabular-nums ${st.num}">
+                    ${escapeHtml(p.pctDisplay)}
+                  </span>
+                  <span class="block text-[9px] font-mono uppercase tracking-wider text-slate-400 mt-0.5">
+                    libre
+                  </span>
+                </div>
+              </div>
+
+              <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                ${badges.join('')}
+              </div>
+
+              <!-- Jauge linéaire plafonnée entre 0% et 100% -->
+              <div class="mt-2.5 w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-500 ${st.bar}" style="width: ${p.clampedBarPct.toFixed(1)}%"></div>
+              </div>
+            </div>
+
+            <!-- Pied de carte : places brutes discrètes + bouton unique Y ALLER -->
+            <div class="mt-3 flex items-center justify-between gap-2">
+              <span ${placesSubTitle ? `title="${escapeHtml(placesSubTitle)}"` : ''} class="text-[10px] font-mono text-slate-300/90 truncate tabular-nums">
+                ${escapeHtml(placesSubLabel)}
+              </span>
+              <button
+                type="button"
+                data-go-nav="${escapeHtml(p.favKey)}"
+                aria-label="${escapeHtml(goBtnTitle)}"
+                title="${escapeHtml(goBtnTitle)}"
+                class="btn-go-neon px-3.5 py-1.5 rounded-xl font-display font-extrabold text-[11px] tracking-wider uppercase text-white inline-flex items-center gap-1.5 shrink-0"
+              >
+                <span>Y ALLER</span>
+                <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                </svg>
+              </button>
+            </div>
+          </article>
+        `;
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 11 : RENDU GLOBAL SYNCHRONISÉ (COMPTEURS + MARQUEURS + FICHES)
+       * =========================================================================
+       */
+      function renderUI() {
+        const visibleParkings = getVisibleParkingsInBounds();
+
+        dom.zoneVisibleCount.textContent = String(visibleParkings.length);
+        dom.zoneTotalCount.textContent = String(state.allParkings.length);
+
+        /**
+         * Calcul dynamique sur la partie zoomée (parkings visibles dans map.getBounds()) :
+         * 1. sumFreeForPct / sumCap : taux global (%) plafonné par parking pour éviter qu'un dépassement
+         *    capteur (ex: Place des Nations > 100%) ne fausse le pourcentage moyen de la zone.
+         * 2. sumRawFreePlaces : somme réelle des places libres affichées sur les parkings actifs
+         *    de la zone cadrée (inclut aussi les éventuels parkings à capacité SITG n/d mais places > 0).
+         */
+        let sumFreeForPct = 0;
+        let sumCap = 0;
+        let sumRawFreePlaces = 0;
+        let hasAnyActiveInZone = false;
+
+        for (const p of visibleParkings) {
+          if (!p.isOffline && p.capacity > 0) {
+            sumFreeForPct += Math.min(p.free, p.capacity);
+            sumCap += p.capacity;
+            sumRawFreePlaces += p.free;
+            hasAnyActiveInZone = true;
+          } else if (p.capacity <= 0 && p.hasFreeReading && p.free > 0) {
+            sumRawFreePlaces += p.free;
+            hasAnyActiveInZone = true;
+          }
+        }
+
+        dom.zoneFreePct.textContent = sumCap > 0 ? `${Math.round((sumFreeForPct / sumCap) * 100)}%` : '—%';
+        dom.zoneFreePlaces.textContent =
+          visibleParkings.length > 0 && hasAnyActiveInZone ? formatNumber(sumRawFreePlaces) : '—';
+
+        /* Ne met à jour les marqueurs Leaflet que lorsque la carte est affichée */
+        if (state.viewMode !== 'list') {
+          renderMarkers();
+        }
+
+        const emptyZoneHtml = `
+          <div class="w-full max-w-md mx-auto synth-glass rounded-2xl border border-synth-magenta/50 p-3.5 text-center pointer-events-auto">
+            <p class="font-display font-bold text-xs text-synth-magenta uppercase tracking-wider">
+              Aucun parking dans cette zone
+            </p>
+            <p class="text-[11px] text-slate-300 mt-1">
+              Déplacez la carte ou dézoomez pour afficher les parkings genevois.
+            </p>
+            <button
+              type="button"
+              data-action="zoom-out-geneva"
+              class="mt-2.5 px-3.5 py-1.5 rounded-xl bg-synth-cyan/20 hover:bg-synth-cyan/30 border border-synth-cyan text-synth-cyan font-display font-bold text-[11px] uppercase transition"
+            >
+              Dézoomer sur Genève
+            </button>
+          </div>
+        `;
+
+        /* Ne reconstruit que le conteneur réellement visible et préserve le scroll du carrousel */
+        if (state.viewMode === 'mixed') {
+          const prevScrollLeft = dom.carouselTrack.scrollLeft;
+          if (visibleParkings.length === 0) {
+            dom.carouselTrack.innerHTML = emptyZoneHtml;
+          } else {
+            dom.carouselTrack.innerHTML = visibleParkings.map((p) => buildParkingCardHtml(p, true)).join('');
+            if (prevScrollLeft > 0) {
+              dom.carouselTrack.style.scrollBehavior = 'auto';
+              dom.carouselTrack.scrollLeft = prevScrollLeft;
+              dom.carouselTrack.style.scrollBehavior = '';
+            }
+          }
+          if (state.pendingCarouselScrollKey) {
+            scrollCarouselToKey(state.pendingCarouselScrollKey);
+          }
+        } else if (state.viewMode === 'list') {
+          if (visibleParkings.length === 0) {
+            dom.listContainer.innerHTML = `<div class="col-span-full py-10">${emptyZoneHtml}</div>`;
+          } else {
+            dom.listContainer.innerHTML = visibleParkings.map((p) => buildParkingCardHtml(p, false)).join('');
+          }
+        }
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 12 : MODES D'AFFICHAGE & SÉLECTION BIDIRECTIONNELLE CARTE <-> LISTE
+       * =========================================================================
+       */
+      function setViewMode(mode) {
+        state.viewMode = mode;
+
+        dom.viewTabs.forEach((btn) => {
+          const active = btn.getAttribute('data-view-mode') === mode;
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          if (active) {
+            btn.className =
+              'view-tab px-2.5 sm:px-3 py-1 rounded-lg bg-gradient-to-r from-synth-magenta/85 to-synth-purple/85 text-white shadow-[0_0_10px_rgba(255,42,133,0.45)] transition';
+          } else {
+            btn.className =
+              'view-tab px-2.5 sm:px-3 py-1 rounded-lg text-slate-400 hover:text-synth-cyan transition';
+          }
+        });
+
+        if (mode === 'mixed') {
+          dom.mapSection.classList.remove('hidden');
+          dom.carouselOverlay.classList.remove('hidden');
+          dom.listSection.classList.add('hidden');
+          if (state.map) {
+            state.map.invalidateSize({ pan: false });
+            setTimeout(() => state.map.invalidateSize({ pan: false }), 60);
+          }
+        } else if (mode === 'map') {
+          dom.mapSection.classList.remove('hidden');
+          dom.carouselOverlay.classList.add('hidden');
+          dom.listSection.classList.add('hidden');
+          if (state.map) {
+            state.map.invalidateSize({ pan: false });
+            setTimeout(() => state.map.invalidateSize({ pan: false }), 60);
+          }
+        } else if (mode === 'list') {
+          dom.mapSection.classList.add('hidden');
+          dom.listSection.classList.remove('hidden');
+        }
+
+        renderUI();
+      }
+
+      function handleCardClick(favKey) {
+        state.selectedKey = favKey;
+        state.pendingCarouselScrollKey = favKey;
+        const p = state.allParkings.find((item) => item.favKey === favKey);
+        if (!p) return;
+
+        const cameFromList = state.viewMode === 'list';
+        if (cameFromList) {
+          setViewMode('mixed');
+        }
+
+        /* Évite tout recentrage brutal si le marqueur est déjà visible avec une marge de 8% */
+        if (p.coords && state.map) {
+          const targetLatLng = L.latLng(p.coords[0], p.coords[1]);
+          const innerBounds = state.map.getBounds().pad(-0.08);
+          if (cameFromList || !innerBounds.contains(targetLatLng)) {
+            state.map.panTo(targetLatLng, { animate: true, duration: 0.4 });
+          }
+        }
+
+        if (!cameFromList) {
+          renderUI();
+        }
+        scrollCarouselToKey(favKey);
+      }
+
+      function handleMarkerClick(favKey) {
+        state.selectedKey = favKey;
+        state.pendingCarouselScrollKey = favKey;
+        if (state.viewMode === 'map') {
+          setViewMode('mixed');
+        } else {
+          renderUI();
+        }
+        scrollCarouselToKey(favKey);
+      }
+
+      function scrollCarouselToKey(favKey) {
+        requestAnimationFrame(() => {
+          const cardEl = dom.carouselTrack.querySelector(`[data-park-key="${CSS.escape(favKey)}"]`);
+          if (cardEl) {
+            state.pendingCarouselScrollKey = null;
+            cardEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          }
+        });
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 13 : LOGIQUE DE LA MODALE INTERACTIVE DES SEUILS (%)
+       * =========================================================================
+       */
+      function openThresholdModal() {
+        syncThresholdModalInputs(state.thresholds.dispo, state.thresholds.plein, false);
+        dom.thresholdModalBackdrop.classList.remove('hidden');
+      }
+
+      function closeThresholdModal() {
+        dom.thresholdModalBackdrop.classList.add('hidden');
+        dom.thresholdValidationHint.classList.add('hidden');
+      }
+
+      /**
+       * Synchronise en direct les curseurs range, les champs numériques et la barre d'aperçu,
+       * tout en empêchant mathématiquement que seuilPlein >= seuilDispo.
+       */
+      function syncThresholdModalInputs(rawDispo, rawPlein, editedPleinField) {
+        let dispo = Math.round(Number(rawDispo));
+        let plein = Math.round(Number(rawPlein));
+
+        if (!Number.isFinite(dispo)) dispo = DEFAULT_THRESHOLDS.dispo;
+        if (!Number.isFinite(plein)) plein = DEFAULT_THRESHOLDS.plein;
+
+        dispo = Math.min(99, Math.max(2, dispo));
+        plein = Math.min(98, Math.max(1, plein));
+
+        let conflictAdjusted = false;
+        if (plein >= dispo) {
+          conflictAdjusted = true;
+          if (editedPleinField) {
+            /* Si l'utilisateur monte le seuil Plein, on pousse le seuil Dispo à plein + 1 */
+            dispo = Math.min(99, plein + 1);
+            if (plein >= dispo) plein = dispo - 1;
+          } else {
+            /* Si l'utilisateur descend le seuil Dispo, on abaisse le seuil Plein à dispo - 1 */
+            plein = Math.max(1, dispo - 1);
+          }
+        }
+
+        dom.thresholdValidationHint.classList.toggle('hidden', !conflictAdjusted);
+
+        dom.inputDispoNumber.value = String(dispo);
+        dom.inputDispoRange.value = String(Math.min(95, dispo));
+        dom.inputPleinNumber.value = String(plein);
+        dom.inputPleinRange.value = String(Math.min(50, plein));
+
+        dom.previewPleinVal.textContent = String(plein);
+        dom.previewDispoVal.textContent = String(dispo);
+        dom.previewTenduRange.textContent = `${plein}% - ${dispo}%`;
+        dom.modalTenduSummary.textContent = `entre ${plein}% et ${dispo}% inclus`;
+
+        const redWidth = plein;
+        const amberWidth = Math.max(1, dispo - plein);
+        const greenWidth = Math.max(0, 100 - dispo);
+
+        dom.previewBarRed.style.width = `${redWidth}%`;
+        dom.previewBarAmber.style.width = `${amberWidth}%`;
+        dom.previewBarGreen.style.width = `${greenWidth}%`;
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 14 : NAVIGATION GPS (« Y ALLER » : WAZE, GOOGLE MAPS, PLANS, GEO:)
+       * =========================================================================
+       * Sécurité anti-guidage erroné (B4) :
+       * - Si le parking dispose de coordonnées validées [lat, lng], guidage précis au point GPS.
+       * - Si un parking n'a pas de coordonnées (!parking.coords), on n'envoie JAMAIS l'automobiliste
+       *   vers GENEVA_CENTER : on transmet une recherche textuelle explicite "Parking <nom> Genève".
+       */
+      function buildGpsUrl(provider, parking) {
+        const hasValidCoords =
+          Array.isArray(parking.coords) &&
+          parking.coords.length === 2 &&
+          Number.isFinite(parking.coords[0]) &&
+          Number.isFinite(parking.coords[1]);
+
+        if (hasValidCoords) {
+          const [lat, lng] = parking.coords;
+          const encodedName = encodeURIComponent(`Parking ${parking.nom}`);
+
+          switch (provider) {
+            case 'waze':
+              return `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+            case 'gmaps':
+              return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+            case 'apple':
+              return `https://maps.apple.com/?daddr=${lat},${lng}&dirflg=d`;
+            case 'geo':
+            default:
+              return `geo:${lat},${lng}?q=${lat},${lng}(${encodedName})`;
+          }
+        }
+
+        const encodedSearchQuery = encodeURIComponent(`Parking ${parking.nom} Genève`);
+        switch (provider) {
+          case 'waze':
+            return `https://waze.com/ul?q=${encodedSearchQuery}&navigate=yes`;
+          case 'gmaps':
+            return `https://www.google.com/maps/dir/?api=1&destination=${encodedSearchQuery}`;
+          case 'apple':
+            return `https://maps.apple.com/?daddr=${encodedSearchQuery}&dirflg=d`;
+          case 'geo':
+          default:
+            return `geo:0,0?q=${encodedSearchQuery}`;
+        }
+      }
+
+      function launchNavigation(provider, parking) {
+        if (!parking) return;
+        const url = buildGpsUrl(provider, parking);
+
+        if (provider === 'geo') {
+          window.location.href = url;
+        } else {
+          window.open(url, '_blank', 'noopener,noreferrer');
+        }
+      }
+
+      function triggerGoButton(favKey) {
+        const parking = state.allParkings.find((p) => p.favKey === favKey);
+        if (!parking) return;
+
+        if (state.savedGpsProvider) {
+          launchNavigation(state.savedGpsProvider, parking);
+          return;
+        }
+
+        openGpsModal(parking);
+      }
+
+      function openGpsModal(parkingOrNull) {
+        state.pendingNavParking = parkingOrNull || null;
+        if (parkingOrNull) {
+          const suffix = parkingOrNull.coords ? '' : ' (recherche par nom)';
+          dom.gpsModalTargetName.textContent = `Destination : Parking ${parkingOrNull.nom}${suffix}`;
+        } else {
+          dom.gpsModalTargetName.textContent = 'Configuration de votre GPS par défaut';
+        }
+        dom.gpsModalBackdrop.classList.remove('hidden');
+      }
+
+      function closeGpsModal() {
+        dom.gpsModalBackdrop.classList.add('hidden');
+        state.pendingNavParking = null;
+      }
+
+      /* Ouverture / fermeture de la modale d'attribution éthique OpenData SITG */
+      function openApiModal() {
+        dom.apiModalBackdrop.classList.remove('hidden');
+      }
+
+      function closeApiModal() {
+        dom.apiModalBackdrop.classList.add('hidden');
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 15 : REQUÊTE FETCH DIRECTE SITG & RAFRAÎCHISSEMENT AUTO 60S
+       * =========================================================================
+       */
+      async function fetchSitgParkings() {
+        if (state.isFetching) return;
+        state.isFetching = true;
+
+        dom.btnRefresh.disabled = true;
+        dom.refreshIcon.classList.add('animate-spin');
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), SITG_FETCH_TIMEOUT_MS);
+
+        try {
+          const response = await fetch(API_URL, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+            signal: controller.signal,
+          });
+
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const data = await response.json();
+          if (data.error) {
+            throw new Error(data.error.message || 'Erreur ArcGIS REST');
+          }
+          if (!Array.isArray(data.features)) {
+            throw new Error('Tableau features absent');
+          }
+          if (data.features.length > MAX_SITG_FEATURES) {
+            throw new Error(`Réponse SITG hors limites (${data.features.length} entrées)`);
+          }
+
+          state.rawFeatures = data.features;
+          state.allParkings = processSitgFeatures(data.features);
+          state.lastFetchMs = Date.now();
+          state.countdownSec = REFRESH_INTERVAL_SEC;
+
+          updateLiveStatusUI(true);
+          dom.sitgTimestampLabel.textContent = `SITG • Flux ${formatFullDateTime(state.maxFluxDateMs)} (maj ${formatShortTime(state.lastFetchMs)})`;
+
+          renderUI();
+        } catch (err) {
+          console.error('Erreur chargement SITG :', err);
+          const errReason =
+            err && err.name === 'AbortError'
+              ? 'délai dépassé 15s'
+              : err?.message || 'réseau/CORS';
+          updateLiveStatusUI(false, errReason);
+          state.countdownSec = REFRESH_INTERVAL_SEC;
+        } finally {
+          clearTimeout(timeoutId);
+          state.isFetching = false;
+          dom.btnRefresh.disabled = false;
+          dom.refreshIcon.classList.remove('animate-spin');
+          dom.countdownText.textContent = `${state.countdownSec}s`;
+        }
+      }
+
+      /* Cycle d'actualisation toutes les 60s avec mise en veille automatique si l'onglet est caché */
+      function startRefreshTimer() {
+        if (state.timerId) clearInterval(state.timerId);
+
+        state.timerId = setInterval(() => {
+          if (document.hidden) return;
+          state.countdownSec -= 1;
+          if (!state.isFeedOnline && state.countdownSec > 0 && state.countdownSec % 15 === 0) {
+            updateLiveStatusUI(false);
+          }
+          if (state.countdownSec <= 0) {
+            state.countdownSec = REFRESH_INTERVAL_SEC;
+            fetchSitgParkings();
+          }
+          dom.countdownText.textContent = `${Math.max(0, state.countdownSec)}s`;
+        }, 1000);
+
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && Date.now() - state.lastFetchMs >= REFRESH_INTERVAL_SEC * 1000) {
+            fetchSitgParkings();
+          }
+        });
+
+        window.addEventListener('offline', () => {
+          updateLiveStatusUI(false, 'navigateur hors connexion');
+        });
+        window.addEventListener('online', () => {
+          if (!state.isFeedOnline) {
+            fetchSitgParkings();
+          }
+        });
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 16 : ATTACHEMENT DES ÉVÉNEMENTS UTILISATEUR
+       * =========================================================================
+       */
+      function bindEvents() {
+        /* Rafraîchissement manuel */
+        dom.btnRefresh.addEventListener('click', () => fetchSitgParkings());
+        dom.btnRetryError.addEventListener('click', () => fetchSitgParkings());
+
+        /* Changement de mode MIXTE / CARTE / LISTE */
+        dom.viewTabs.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const mode = btn.getAttribute('data-view-mode');
+            if (mode) setViewMode(mode);
+          });
+        });
+
+        /* Filtrage instantané par nom */
+        dom.searchInput.addEventListener('input', (e) => {
+          state.searchQuery = e.target.value || '';
+          dom.btnClearSearch.classList.toggle('hidden', state.searchQuery.length === 0);
+
+          const q = normalizeKey(state.searchQuery);
+          if (q.length >= 3 && state.map) {
+            const matches = state.allParkings.filter((p) => p.favKey.includes(q) && p.coords);
+            if (matches.length === 1) {
+              state.selectedKey = matches[0].favKey;
+              const targetLatLng = L.latLng(matches[0].coords[0], matches[0].coords[1]);
+              if (!state.map.getBounds().pad(-0.08).contains(targetLatLng)) {
+                state.map.panTo(targetLatLng, { animate: true });
+              }
+            }
+          }
+          renderUI();
+        });
+
+        dom.btnClearSearch.addEventListener('click', () => {
+          state.searchQuery = '';
+          dom.searchInput.value = '';
+          dom.btnClearSearch.classList.add('hidden');
+          renderUI();
+        });
+
+        /* Bascule NÉON / OSM & Recentrage Genève */
+        dom.btnToggleMapStyle.addEventListener('click', () => toggleMapTheme());
+        dom.btnResetGeneva.addEventListener('click', () => {
+          if (state.map) {
+            state.map.flyTo(GENEVA_CENTER, GENEVA_DEFAULT_ZOOM, { duration: 0.55 });
+          }
+        });
+
+        /* Ouverture et gestion de la modale des seuils (%) depuis la Carte ou la Liste */
+        dom.btnLegendMap.addEventListener('click', () => openThresholdModal());
+        dom.btnLegendList.addEventListener('click', () => openThresholdModal());
+        dom.btnCloseThresholdModal.addEventListener('click', () => closeThresholdModal());
+        dom.thresholdModalBackdrop.addEventListener('click', (e) => {
+          if (e.target === dom.thresholdModalBackdrop) closeThresholdModal();
+        });
+
+        dom.inputDispoRange.addEventListener('input', (e) => {
+          syncThresholdModalInputs(e.target.value, dom.inputPleinNumber.value, false);
+        });
+        dom.inputDispoNumber.addEventListener('input', (e) => {
+          syncThresholdModalInputs(e.target.value, dom.inputPleinNumber.value, false);
+        });
+        dom.inputPleinRange.addEventListener('input', (e) => {
+          syncThresholdModalInputs(dom.inputDispoNumber.value, e.target.value, true);
+        });
+        dom.inputPleinNumber.addEventListener('input', (e) => {
+          syncThresholdModalInputs(dom.inputDispoNumber.value, e.target.value, true);
+        });
+
+        dom.btnResetThresholds.addEventListener('click', () => {
+          syncThresholdModalInputs(DEFAULT_THRESHOLDS.dispo, DEFAULT_THRESHOLDS.plein, false);
+          saveThresholds(DEFAULT_THRESHOLDS.dispo, DEFAULT_THRESHOLDS.plein);
+          closeThresholdModal();
+        });
+
+        dom.btnSaveThresholds.addEventListener('click', () => {
+          saveThresholds(dom.inputDispoNumber.value, dom.inputPleinNumber.value);
+          closeThresholdModal();
+        });
+
+        /* Délégation d'événements sur les fiches du carrousel et de la liste */
+        const handleCardsClickDelegation = (e) => {
+          const zoomBtn = e.target.closest('[data-action="zoom-out-geneva"]');
+          if (zoomBtn) {
+            if (state.searchQuery) {
+              state.searchQuery = '';
+              dom.searchInput.value = '';
+              dom.btnClearSearch.classList.add('hidden');
+            }
+            if (state.map) {
+              state.map.flyTo(GENEVA_CENTER, GENEVA_DEFAULT_ZOOM, { duration: 0.55 });
+            }
+            renderUI();
+            return;
+          }
+
+          const favBtn = e.target.closest('[data-fav-toggle]');
+          if (favBtn) {
+            e.stopPropagation();
+            const key = favBtn.getAttribute('data-fav-toggle');
+            if (key) {
+              if (state.favorites.has(key)) state.favorites.delete(key);
+              else state.favorites.add(key);
+              saveFavorites();
+              renderUI();
+            }
+            return;
+          }
+
+          const goBtn = e.target.closest('[data-go-nav]');
+          if (goBtn) {
+            e.stopPropagation();
+            const key = goBtn.getAttribute('data-go-nav');
+            if (key) triggerGoButton(key);
+            return;
+          }
+
+          const cardEl = e.target.closest('[data-park-key]');
+          if (cardEl) {
+            const key = cardEl.getAttribute('data-park-key');
+            if (key) handleCardClick(key);
+          }
+        };
+
+        /* Activation clavier (Entrée / Espace) sur les fiches parking sans interférer avec les boutons internes */
+        const handleCardsKeydownDelegation = (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          if (e.target && e.target.matches && e.target.matches('article[data-park-key]')) {
+            e.preventDefault();
+            const key = e.target.getAttribute('data-park-key');
+            if (key) handleCardClick(key);
+          }
+        };
+
+        dom.carouselTrack.addEventListener('click', handleCardsClickDelegation);
+        dom.listContainer.addEventListener('click', handleCardsClickDelegation);
+        dom.carouselTrack.addEventListener('keydown', handleCardsKeydownDelegation);
+        dom.listContainer.addEventListener('keydown', handleCardsKeydownDelegation);
+
+        /* Conversion de la molette verticale souris en défilement horizontal sur Desktop */
+        dom.carouselTrack.addEventListener(
+          'wheel',
+          (e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+              e.preventDefault();
+              dom.carouselTrack.scrollBy({ left: e.deltaY * 1.6, behavior: 'auto' });
+            }
+          },
+          { passive: false }
+        );
+
+        dom.btnCarouselPrev.addEventListener('click', () => {
+          dom.carouselTrack.scrollBy({ left: -300, behavior: 'smooth' });
+        });
+        dom.btnCarouselNext.addEventListener('click', () => {
+          dom.carouselTrack.scrollBy({ left: 300, behavior: 'smooth' });
+        });
+
+        /* Gestion de la modale de choix GPS */
+        dom.btnGpsPref.addEventListener('click', () => openGpsModal(null));
+        dom.btnCloseGpsModal.addEventListener('click', () => closeGpsModal());
+        dom.gpsModalBackdrop.addEventListener('click', (e) => {
+          if (e.target === dom.gpsModalBackdrop) closeGpsModal();
+        });
+
+        dom.gpsOptionBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const provider = btn.getAttribute('data-gps-provider');
+            if (!provider) return;
+
+            if (dom.chkRememberGps.checked || !state.pendingNavParking) {
+              saveGpsPreference(provider);
+            }
+
+            const targetParking = state.pendingNavParking;
+            closeGpsModal();
+
+            if (targetParking) {
+              launchNavigation(provider, targetParking);
+            }
+          });
+        });
+
+        dom.btnResetSavedGps.addEventListener('click', () => {
+          saveGpsPreference(null);
+          closeGpsModal();
+        });
+
+        /* Gestion de la modale discrète « API ⓘ » (crédits OpenData SITG OTC-Parking) */
+        dom.btnApiInfo.addEventListener('click', () => openApiModal());
+        dom.btnCloseApiModal.addEventListener('click', () => closeApiModal());
+        dom.btnDismissApiModal.addEventListener('click', () => closeApiModal());
+        dom.apiModalBackdrop.addEventListener('click', (e) => {
+          if (e.target === dom.apiModalBackdrop) closeApiModal();
+        });
+
+        /* Fermeture clavier via Échap des modales ouvertes */
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeThresholdModal();
+            closeGpsModal();
+            closeApiModal();
+          }
+        });
+      }
+
+      /**
+       * =========================================================================
+       * SECTION 17 : POINT D'ENTRÉE AU CHARGEMENT DU DOM
+       * =========================================================================
+       */
+      window.addEventListener('DOMContentLoaded', () => {
+        loadPreferences();
+        initMap();
+        bindEvents();
+        setViewMode('mixed');
+        fetchSitgParkings();
+        startRefreshTimer();
+      });
+    })();
+  </script>
+</body>
+</html>

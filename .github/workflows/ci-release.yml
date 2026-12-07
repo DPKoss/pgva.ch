@@ -1,0 +1,150 @@
+# Copyright (C) 2026 DPKoss — SPDX-License-Identifier: AGPL-3.0-or-later
+# Pipeline d'intégration continue et de publication des Releases officielles — PGVA.CH
+# Sécurité supply-chain : aucune Action tierce non officielle (uniquement actions/checkout@v4
+# et les outils préinstallés du runner Ubuntu : python3, curl, sha256sum, zip, gh).
+# Compatible nativement avec le format d'objets Git standard SHA-1 de GitHub.
+
+name: CI & Release — PGVA.CH
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Vérification Sécurité, CSP, Tailwind v3 & Packaging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout du dépôt
+        uses: actions/checkout@v4
+
+      - name: Téléchargement & vérification officielle de Tailwind CSS v3.4.17
+        shell: bash
+        run: |
+          set -euo pipefail
+          TW_VERSION="v3.4.17"
+          TW_BASE_URL="https://github.com/tailwindlabs/tailwindcss/releases/download/${TW_VERSION}"
+
+          curl -fsSL --retry 3 -o tailwindcss-linux-x64 "${TW_BASE_URL}/tailwindcss-linux-x64"
+          curl -fsSL --retry 3 -o sha256sums.txt "${TW_BASE_URL}/sha256sums.txt"
+
+          EXPECTED_HASH="$(awk '/tailwindcss-linux-x64$/ { print $1; exit }' sha256sums.txt)"
+          if [ -z "${EXPECTED_HASH}" ]; then
+            echo "[ERREUR] Empreinte introuvable pour tailwindcss-linux-x64 dans sha256sums.txt" >&2
+            exit 1
+          fi
+
+          echo "${EXPECTED_HASH}  tailwindcss-linux-x64" | sha256sum --check --strict
+          chmod +x ./tailwindcss-linux-x64
+
+          # Compile dans un fichier temporaire et vérifie qu'aucune classe Tailwind de index.html ne manque dans vendor/tailwind.css
+          ./tailwindcss-linux-x64 \
+            -c ./build/tailwind.config.js \
+            -i ./build/tailwind.input.css \
+            -o /tmp/tailwind.ci.css \
+            --minify
+
+          python3 - <<'PY'
+          import re, sys
+          pat = r'(?<=[};])\s*(\.(?:\\[0-9a-fA-F]{1,6}\s?|\\.|[a-zA-Z0-9_-])+)'
+          ci_sels = set(re.findall(pat, open('/tmp/tailwind.ci.css', encoding='utf-8').read()))
+          vend_sels = set(re.findall(pat, open('vendor/tailwind.css', encoding='utf-8').read()))
+          missing = sorted(ci_sels - vend_sels)
+          if missing:
+              print('[ERREUR TAILWIND] Classes utilisées dans index.html mais absentes de vendor/tailwind.css :', missing, file=sys.stderr)
+              sys.exit(1)
+          print(f'[OK] Couverture Tailwind CSS v3.4.17 validée ({len(ci_sels)} sélecteurs vérifiés).')
+          PY
+
+          rm -f ./tailwindcss-linux-x64 ./sha256sums.txt /tmp/tailwind.ci.css
+
+      - name: Contrôle anti-CDN tiers & synchronisation du hash CSP (_headers)
+        shell: bash
+        run: python3 ./build/update_csp_hash.py --check
+
+      - name: Vérification d'intégrité de Leaflet 1.9.4 (vendor/leaflet/leaflet.js)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Correspond à l'empreinte officielle SRI sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=
+          echo "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a  vendor/leaflet/leaflet.js" | sha256sum --check --strict
+
+      - name: Validation du packaging de production (./dist/)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ./build/package_dist.py
+          test -f ./dist/index.html
+          test -f ./dist/_headers
+          test -f ./dist/og-pgva.png
+          test -f ./dist/vendor/tailwind.css
+          test -f ./dist/vendor/leaflet/leaflet.js
+          test -f ./dist/vendor/fonts/fonts.css
+
+  release:
+    name: Publication GitHub Release (Archive autonome & SHA256SUMS)
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout du tag
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Assemblage de ./dist/, création de l'archive .zip et des empreintes
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "${RELEASE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
+            echo "[ERREUR] Format de tag invalide : ${RELEASE_TAG} (attendu : vX.Y.Z)" >&2
+            exit 1
+          fi
+
+          python3 ./build/package_dist.py
+
+          ARCHIVE_NAME="pgva.ch-${RELEASE_TAG}.zip"
+          (
+            cd ./dist
+            zip -r -9 "../${ARCHIVE_NAME}" .
+          )
+
+          unzip -t "${ARCHIVE_NAME}" >/dev/null
+          sha256sum "${ARCHIVE_NAME}" > SHA256SUMS.txt
+          sha256sum --check --strict SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publication automatique de la GitHub Release officielle
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ARCHIVE_NAME="pgva.ch-${RELEASE_TAG}.zip"
+
+          PRERELEASE_ARGS=()
+          if [[ "${RELEASE_TAG}" == *-* ]]; then
+            PRERELEASE_ARGS=(--prerelease)
+          fi
+
+          gh release create "${RELEASE_TAG}" \
+            "${ARCHIVE_NAME}" \
+            "SHA256SUMS.txt" \
+            --title "PGVA.CH ${RELEASE_TAG}" \
+            --generate-notes \
+            "${PRERELEASE_ARGS[@]}"
